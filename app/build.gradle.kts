@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp) // 使用 libs.versions.toml 中定义的 KSP 别名
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -37,9 +37,8 @@ android {
 }
 
 dependencies {
-    // --- Compose BOM 只声明一次 ---
+    // Compose 基础
     implementation(platform(libs.androidx.compose.bom))
-
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
@@ -47,30 +46,29 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    testImplementation(libs.junit)
 
-    // --- androidTest 里不再重复 platform BOM ---
+    // 扩展图标库 (新增)
+    implementation(libs.androidx.compose.material.icons.extended)
+
+    // 测试相关
+    testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
-
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // ==========================================
-    // --- 新加的库 ---
-    // ==========================================
+    // Room 数据库
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
-    // 1. Room 数据库 (本地持久化)
-    val roomVersion = "2.6.1"
-    implementation("androidx.room:room-runtime:$roomVersion")
-    implementation("androidx.room:room-ktx:$roomVersion")
-    ksp("androidx.room:room-compiler:$roomVersion") // 这里使用 ksp
+    // Retrofit 与协程
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.gson)
+    implementation(libs.coroutines)
 
-    // 2. Retrofit + Gson (网络请求)
-    implementation("com.squareup.retrofit2:retrofit:2.11.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
-
-    // 3. 协程 (异步处理)
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // 图片加载与导航
+    implementation(libs.coil)
+    implementation(libs.navigation)
 }

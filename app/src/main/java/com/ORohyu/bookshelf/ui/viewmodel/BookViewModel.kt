@@ -62,6 +62,14 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // 保存笔记（不改动阅读进度，只更新笔记）
+    fun updateBookInfo(book: Book, newNote: String) {
+        viewModelScope.launch {
+            val updatedBook = book.copy(note = newNote)
+            repository.updateBook(updatedBook)
+        }
+    }
+
     // 清除错误信息
     fun clearError() {
         _errorMsg.value = null

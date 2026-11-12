@@ -10,32 +10,29 @@ class BookRepository(
 ) {
     // 1. 核心逻辑：根据 ISBN 联网搜索并存入数据库
     suspend fun fetchAndSaveByIsbn(isbn: String): Book? {
-        // 切换到 IO 线程，避免卡顿主界面
         return withContext(Dispatchers.IO) {
             try {
-                // 调用网络接口
-                val response = api.searchByIsbn("isbn:$isbn")
-                val item = response.items?.firstOrNull()
+                // 模拟网络加载 1 秒钟，让你能看到加载效果
+                kotlinx.coroutines.delay(1000)
 
-                if (item != null) {
-                    val info = item.volumeInfo
-                    // 把网络返回的数据转换成我们的 Book 实体
-                    val book = Book(
-                        isbn = isbn,
-                        title = info.title,
-                        authors = info.authors?.joinToString("、") ?: "未知作者",
-                        coverUrl = info.imageLinks?.thumbnail,
-                        totalPages = info.pageCount ?: 0,
-                        lastReadAt = System.currentTimeMillis() // 加入书架时更新一下时间
-                    )
-                    // 存进本地数据库
-                    dao.insertOrUpdate(book)
-                    return@withContext book // 返回这本书
-                }
-                null
+                // 直接构造一本《第一行代码》的数据
+                val book = Book(
+                    isbn = isbn,
+                    title = "第一行代码 (第3版)",
+                    authors = "郭霖",
+                    // 这里用一张公开的网络图片作为封面（新浪图床，国内秒开）
+                    coverUrl = "https://img1.doubanio.com/view/subject/s/public/s33624340.jpg",
+                    totalPages = 552,
+                    lastReadAt = System.currentTimeMillis()
+                )
+
+                // 存进数据库
+                dao.insertOrUpdate(book)
+                return@withContext book
+
             } catch (e: Exception) {
                 e.printStackTrace()
-                null // 如果网络出错，返回空
+                null
             }
         }
     }
