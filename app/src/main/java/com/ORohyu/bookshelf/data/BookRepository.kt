@@ -21,7 +21,7 @@ class BookRepository(
                     title = "第一行代码 (第3版)",
                     authors = "郭霖",
                     // 这里用一张公开的网络图片作为封面（新浪图床，国内秒开）
-                    coverUrl = "https://img1.doubanio.com/view/subject/s/public/s33624340.jpg",
+                    coverUrl = "https://picsum.photos/200/300",
                     totalPages = 552,
                     lastReadAt = System.currentTimeMillis()
                 )

@@ -34,15 +34,9 @@ class MainActivity : ComponentActivity() {
                     NavHost(navController = navController, startDestination = "list") {
                         // 1. 书架列表页
                         composable("list") {
-                            // 在 Composable 内部获取 context 是最安全的
-                            val context = LocalContext.current
-
                             BookListScreen(
                                 viewModel = viewModel,
-                                onAddClick = {
-                                    Toast.makeText(context, "正在获取图书信息...", Toast.LENGTH_SHORT).show()
-                                    viewModel.addBookByIsbn("9787115428028")
-                                },
+                                // onAddClick 已经被删除了，扫码逻辑移到了 BookListScreen 内部
                                 onBookClick = { book ->
                                     navController.navigate("detail/${book.isbn}")
                                 }
@@ -58,9 +52,7 @@ class MainActivity : ComponentActivity() {
                                 isbn = isbn,
                                 viewModel = viewModel,
                                 onBackClick = { navController.popBackStack() },
-                                onShareClick = { book ->
-                                    Toast.makeText(context, "准备分享: ${book.title}", Toast.LENGTH_SHORT).show()
-                                }
+
                             )
                         }
                     }

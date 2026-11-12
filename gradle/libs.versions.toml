@@ -14,6 +14,7 @@ retrofit = "2.11.0"
 coroutines = "1.8.1"
 coil = "2.6.0"
 navigation = "2.7.7"
+codeScanner = "16.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -47,6 +48,8 @@ coroutines = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-andro
 # 图片与导航
 coil = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 navigation = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
+
+google-code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "codeScanner" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -71,4 +71,6 @@ dependencies {
     // 图片加载与导航
     implementation(libs.coil)
     implementation(libs.navigation)
+
+    implementation(libs.google.code.scanner)
 }

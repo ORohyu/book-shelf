@@ -1,5 +1,6 @@
 package com.ORohyu.bookshelf.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,11 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.ORohyu.bookshelf.data.Book
 import com.ORohyu.bookshelf.ui.viewmodel.BookViewModel
 
@@ -28,25 +33,45 @@ import com.ORohyu.bookshelf.ui.viewmodel.BookViewModel
 @Composable
 fun BookListScreen(
     viewModel: BookViewModel,
-    onAddClick: () -> Unit, // 点击右上角加号的回调
-    onBookClick: (Book) -> Unit // 点击某本书的回调（为后续详情页做准备）
+    onBookClick: (Book) -> Unit
 ) {
-    // 监听数据库的变化，自动更新界面
     val books by viewModel.allBooks.collectAsState(initial = emptyList())
+    val context = LocalContext.current
+
+    // 修复：显式声明类型为 () -> Unit
+    val startScan: () -> Unit = {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_EAN_13)
+            .enableAutoZoom()
+            .build()
+
+        val scanner = GmsBarcodeScanning.getClient(context, options)
+
+        scanner.startScan()
+            .addOnSuccessListener { barcode ->
+                val isbn = barcode.rawValue
+                if (isbn != null) {
+                    Toast.makeText(context, "扫码成功: $isbn", Toast.LENGTH_SHORT).show()
+                    viewModel.addBookByIsbn(isbn)
+                }
+            }
+            .addOnFailureListener { _ -> // 修复：用 _ 代替未使用的 e
+                Toast.makeText(context, "扫码取消或失败", Toast.LENGTH_SHORT).show()
+            }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("我的书架", fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = onAddClick) {
-                        Icon(Icons.Default.Add, contentDescription = "添加书籍")
+                    IconButton(onClick = startScan) { // 调用扫码
+                        Icon(Icons.Default.Add, contentDescription = "扫码添加")
                     }
                 }
             )
         }
     ) { paddingValues ->
-        // 如果书架为空，显示提示
         if (books.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -54,10 +79,9 @@ fun BookListScreen(
                     .padding(paddingValues),
                 contentAlignment = Alignment.Center
             ) {
-                Text("书架空空如也，点击右上角添加吧~", color = Color.Gray)
+                Text("书架空空如也，点击右上角扫码添加吧~", color = Color.Gray)
             }
         } else {
-            // 列表展示书籍
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -65,17 +89,16 @@ fun BookListScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item { Spacer(modifier = Modifier.height(8.dp)) } // 顶部留白
+                item { Spacer(modifier = Modifier.height(8.dp)) }
                 items(books, key = { it.isbn }) { book ->
                     BookItemCard(book = book, onClick = { onBookClick(book) })
                 }
-                item { Spacer(modifier = Modifier.height(16.dp)) } // 底部留白
+                item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
     }
 }
 
-// 单个书籍的卡片组件
 @Composable
 fun BookItemCard(book: Book, onClick: () -> Unit) {
     Card(
@@ -87,7 +110,6 @@ fun BookItemCard(book: Book, onClick: () -> Unit) {
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 封面图（用 Coil 加载网络图）
             AsyncImage(
                 model = book.coverUrl,
                 contentDescription = "封面",
@@ -100,7 +122,6 @@ fun BookItemCard(book: Book, onClick: () -> Unit) {
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // 书籍信息
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = book.title,
@@ -118,7 +139,6 @@ fun BookItemCard(book: Book, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                // 阅读状态标签
                 Text(
                     text = book.status,
                     fontSize = 12.sp,
