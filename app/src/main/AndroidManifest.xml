@@ -27,6 +27,19 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- ZXing 扫码页：库默认是 sensorLandscape，这里用 tools:replace 强制竖屏 -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="portrait"
+            tools:replace="screenOrientation" />
+
+        <!-- 自定义扫码页：宽扁取景框，方便扫书籍条形码 -->
+        <activity
+            android:name=".ui.scan.PortraitCaptureActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/zxing_CaptureTheme" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

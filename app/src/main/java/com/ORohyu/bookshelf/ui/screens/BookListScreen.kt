@@ -39,6 +39,7 @@ import com.google.zxing.common.HybridBinarizer
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.ORohyu.bookshelf.data.Book
+import com.ORohyu.bookshelf.ui.scan.PortraitCaptureActivity
 import com.ORohyu.bookshelf.ui.viewmodel.BookViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -103,10 +104,15 @@ fun BookListScreen(
         val options = ScanOptions()
         // 图书背后的条形码通常是 EAN_13，如果有二维码也可以设成 ALL_CODE_TYPES
         options.setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
-        options.setPrompt("请将条形码对准扫描框")
+        // 竖屏扫码，提示文字更贴合书籍条形码场景
+        options.setOrientationLocked(true)
+        options.setPrompt("请将图书条形码放入框内")
         options.setCameraId(0) // 后置摄像头
-        options.setBeepEnabled(false)
+        options.setBeepEnabled(true)
         options.setBarcodeImageEnabled(true)
+        // 16:9 的取景比例，让竖屏下的扫描框呈较宽的矩形，方便扫横向条形码
+        // ZXing 4.3.0 的 ScanOptions 没有 setAspectRatio，改在自定义 CaptureActivity 里设置取景框尺寸
+        options.setCaptureActivity(PortraitCaptureActivity::class.java)
         barcodeLauncher.launch(options)
     }
 
