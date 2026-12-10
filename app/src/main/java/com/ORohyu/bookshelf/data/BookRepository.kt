@@ -68,4 +68,9 @@ class BookRepository(
     suspend fun updateBook(book: Book) = withContext(Dispatchers.IO) {
         dao.insertOrUpdate(book)
     }
+
+    // 5. 删除一本书（Room 的 Flow 会自动把最新列表推给 UI）
+    suspend fun deleteBook(book: Book) = withContext(Dispatchers.IO) {
+        dao.delete(book)
+    }
 }

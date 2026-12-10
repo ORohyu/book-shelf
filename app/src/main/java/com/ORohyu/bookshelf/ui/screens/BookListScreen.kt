@@ -187,7 +187,7 @@ fun BookListScreen(
             text = { Text("确定要删除《${targetBook.title}》吗？") },
             confirmButton = {
                 TextButton(onClick = {
-                    Toast.makeText(context, "暂未实现真实删除", Toast.LENGTH_SHORT).show()
+                    targetBook?.let { viewModel.deleteBook(it) }
                     showDeleteDialog = false
                     bookToDelete = null
                 }) {

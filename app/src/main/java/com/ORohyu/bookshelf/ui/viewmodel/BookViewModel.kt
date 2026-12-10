@@ -70,6 +70,13 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // 删除一本书
+    fun deleteBook(book: Book) {
+        viewModelScope.launch {
+            repository.deleteBook(book)
+        }
+    }
+
     // 清除错误信息
     fun clearError() {
         _errorMsg.value = null
