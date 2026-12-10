@@ -12,12 +12,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +47,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+// 分类筛选：全部 + 三种阅读状态（与 Book.status 的中文字符串保持一致）
+private const val STATUS_ALL = "全部"
+private val STATUS_FILTERS = listOf(STATUS_ALL, "想读", "在读", "已读完")
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun BookListScreen(
@@ -69,6 +75,14 @@ fun BookListScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var bookToDelete by remember { mutableStateOf<Book?>(null) }
     var manualIsbn by remember { mutableStateOf("") }
+    var selectedStatus by rememberSaveable { mutableStateOf(STATUS_ALL) }
+
+    // 按所选分类过滤，列表数据本身仍由 Room 的 Flow 驱动
+    val filteredBooks = if (selectedStatus == STATUS_ALL) {
+        books
+    } else {
+        books.filter { it.status == selectedStatus }
+    }
     val scope = rememberCoroutineScope()
 
     // 1. 注册 ZXing 扫码回调
@@ -256,35 +270,60 @@ fun BookListScreen(
             )
         }
     ) { paddingValues ->
-        if (books.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            // 分类筛选：全部 / 想读 / 在读 / 已读完
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("书架空空如也，点击右上角扫码，长按手动输入~", color = Color.Gray)
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item { Spacer(modifier = Modifier.height(8.dp)) }
-                items(books, key = { it.isbn }) { book ->
-                    BookItemCard(
-                        book = book,
-                        onClick = { onBookClick(book) },
-                        onLongClick = {
-                            bookToDelete = book
-                            showDeleteDialog = true
-                        }
+                items(STATUS_FILTERS) { status ->
+                    FilterChip(
+                        selected = selectedStatus == status,
+                        onClick = { selectedStatus = status },
+                        label = { Text(status) }
                     )
                 }
-                item { Spacer(modifier = Modifier.height(16.dp)) }
+            }
+
+            if (filteredBooks.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (selectedStatus == STATUS_ALL) {
+                            "书架空空如也，点击右上角扫码，长按手动输入~"
+                        } else {
+                            "「$selectedStatus」分类下还没有书籍"
+                        },
+                        color = Color.Gray
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item { Spacer(modifier = Modifier.height(8.dp)) }
+                    items(filteredBooks, key = { it.isbn }) { book ->
+                        BookItemCard(
+                            book = book,
+                            onClick = { onBookClick(book) },
+                            onLongClick = {
+                                bookToDelete = book
+                                showDeleteDialog = true
+                            }
+                        )
+                    }
+                    item { Spacer(modifier = Modifier.height(16.dp)) }
+                }
             }
         }
     }
