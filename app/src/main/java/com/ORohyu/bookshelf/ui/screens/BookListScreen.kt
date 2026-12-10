@@ -65,6 +65,8 @@ fun BookListScreen(
 
     var showAddDialog by remember { mutableStateOf(false) }
     var showInputDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var bookToDelete by remember { mutableStateOf<Book?>(null) }
     var manualIsbn by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
@@ -173,6 +175,36 @@ fun BookListScreen(
         )
     }
 
+    // 长按书籍弹出的删除确认框（当前只提示，不执行真实删除）
+    val targetBook = bookToDelete
+    if (showDeleteDialog && targetBook != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showDeleteDialog = false
+                bookToDelete = null
+            },
+            title = { Text("删除书籍") },
+            text = { Text("确定要删除《${targetBook.title}》吗？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    Toast.makeText(context, "暂未实现真实删除", Toast.LENGTH_SHORT).show()
+                    showDeleteDialog = false
+                    bookToDelete = null
+                }) {
+                    Text("删除")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    bookToDelete = null
+                }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
     // 添加图书期间的全局 Loading 弹窗，请求结束后自动关闭
     if (isLoading) {
         Dialog(onDismissRequest = { /* 请求进行中，不允许手动关闭 */ }) {
@@ -237,7 +269,14 @@ fun BookListScreen(
             ) {
                 item { Spacer(modifier = Modifier.height(8.dp)) }
                 items(books, key = { it.isbn }) { book ->
-                    BookItemCard(book = book, onClick = { onBookClick(book) })
+                    BookItemCard(
+                        book = book,
+                        onClick = { onBookClick(book) },
+                        onLongClick = {
+                            bookToDelete = book
+                            showDeleteDialog = true
+                        }
+                    )
                 }
                 item { Spacer(modifier = Modifier.height(16.dp)) }
             }
@@ -245,11 +284,16 @@ fun BookListScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun BookItemCard(book: Book, onClick: () -> Unit) {
+fun BookItemCard(book: Book, onClick: () -> Unit, onLongClick: () -> Unit) {
     Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
