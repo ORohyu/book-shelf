@@ -1,7 +1,15 @@
 package com.ORohyu.bookshelf.ui.screens
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,9 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,42 +28,171 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.ORohyu.bookshelf.data.Book
 import com.ORohyu.bookshelf.ui.viewmodel.BookViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun BookListScreen(
     viewModel: BookViewModel,
     onBookClick: (Book) -> Unit
 ) {
     val books by viewModel.allBooks.collectAsState(initial = emptyList())
+    val isLoading by viewModel.isLoading.collectAsState()
+    val errorMsg by viewModel.errorMsg.collectAsState()
     val context = LocalContext.current
 
-    // 修复：显式声明类型为 () -> Unit
-    val startScan: () -> Unit = {
-        val options = GmsBarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_EAN_13)
-            .enableAutoZoom()
-            .build()
+    // 添加失败（或网络异常）时用 Toast 提示，提示后清空状态
+    LaunchedEffect(errorMsg) {
+        errorMsg?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            viewModel.clearError()
+        }
+    }
 
-        val scanner = GmsBarcodeScanning.getClient(context, options)
+    var showAddDialog by remember { mutableStateOf(false) }
+    var showInputDialog by remember { mutableStateOf(false) }
+    var manualIsbn by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
 
-        scanner.startScan()
-            .addOnSuccessListener { barcode ->
-                val isbn = barcode.rawValue
+    // 1. 注册 ZXing 扫码回调
+    val barcodeLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        if (result.contents != null) {
+            val isbn = result.contents
+            Toast.makeText(context, "扫码成功: $isbn", Toast.LENGTH_SHORT).show()
+            viewModel.addBookByIsbn(isbn)
+        } else {
+            Toast.makeText(context, "扫码取消或失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // 2. 从相册选择图片并解码条形码
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val isbn = decodeBarcodeFromUri(context, uri)
                 if (isbn != null) {
                     Toast.makeText(context, "扫码成功: $isbn", Toast.LENGTH_SHORT).show()
                     viewModel.addBookByIsbn(isbn)
+                } else {
+                    Toast.makeText(context, "未识别到条形码", Toast.LENGTH_SHORT).show()
                 }
             }
-            .addOnFailureListener { _ -> // 修复：用 _ 代替未使用的 e
-                Toast.makeText(context, "扫码取消或失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // 3. 启动 ZXing 扫码
+    val startScan: () -> Unit = {
+        val options = ScanOptions()
+        // 图书背后的条形码通常是 EAN_13，如果有二维码也可以设成 ALL_CODE_TYPES
+        options.setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+        options.setPrompt("请将条形码对准扫描框")
+        options.setCameraId(0) // 后置摄像头
+        options.setBeepEnabled(false)
+        options.setBarcodeImageEnabled(true)
+        barcodeLauncher.launch(options)
+    }
+
+    if (showAddDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("添加图书") },
+            text = {
+                Column {
+                    TextButton(
+                        onClick = {
+                            showAddDialog = false
+                            startScan()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("相机扫码")
+                    }
+                    TextButton(
+                        onClick = {
+                            showAddDialog = false
+                            galleryLauncher.launch("image/*")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("从相册选图")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAddDialog = false }) {
+                    Text("取消")
+                }
             }
+        )
+    }
+
+    if (showInputDialog) {
+        AlertDialog(
+            onDismissRequest = { showInputDialog = false },
+            title = { Text("手动添加图书") },
+            text = {
+                OutlinedTextField(
+                    value = manualIsbn,
+                    onValueChange = { manualIsbn = it },
+                    label = { Text("请输入 ISBN (纯数字)") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (manualIsbn.isNotBlank()) {
+                        viewModel.addBookByIsbn(manualIsbn)
+                        manualIsbn = ""
+                        showInputDialog = false
+                    }
+                }) {
+                    Text("添加")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInputDialog = false }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
+    // 添加图书期间的全局 Loading 弹窗，请求结束后自动关闭
+    if (isLoading) {
+        Dialog(onDismissRequest = { /* 请求进行中，不允许手动关闭 */ }) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                tonalElevation = 6.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        strokeWidth = 3.dp
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text("正在添加，请稍候...")
+                }
+            }
+        }
     }
 
     Scaffold(
@@ -65,8 +200,19 @@ fun BookListScreen(
             TopAppBar(
                 title = { Text("我的书架", fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = startScan) { // 调用扫码
-                        Icon(Icons.Default.Add, contentDescription = "扫码添加")
+                    // 点击扫码，长按手动输入
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .combinedClickable(
+                                onClick = { showAddDialog = true },
+                                onLongClick = { showInputDialog = true }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "添加", tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             )
@@ -79,7 +225,7 @@ fun BookListScreen(
                     .padding(paddingValues),
                 contentAlignment = Alignment.Center
             ) {
-                Text("书架空空如也，点击右上角扫码添加吧~", color = Color.Gray)
+                Text("书架空空如也，点击右上角扫码，长按手动输入~", color = Color.Gray)
             }
         } else {
             LazyColumn(
@@ -110,15 +256,24 @@ fun BookItemCard(book: Book, onClick: () -> Unit) {
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AsyncImage(
-                model = book.coverUrl,
-                contentDescription = "封面",
-                contentScale = ContentScale.Crop,
+            Box(
                 modifier = Modifier
                     .size(60.dp, 80.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(Color.LightGray)
-            )
+                    .background(Color.LightGray),
+                contentAlignment = Alignment.Center
+            ) {
+                if (book.coverUrl == null) {
+                    Text("无封面", fontSize = 10.sp, color = Color.DarkGray)
+                } else {
+                    AsyncImage(
+                        model = book.coverUrl,
+                        contentDescription = "封面",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.width(16.dp))
 
@@ -148,3 +303,44 @@ fun BookItemCard(book: Book, onClick: () -> Unit) {
         }
     }
 }
+
+private suspend fun decodeBarcodeFromUri(context: Context, uri: Uri): String? =
+    withContext(Dispatchers.IO) {
+        try {
+            val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            } ?: return@withContext null
+
+            val maxSide = 1600
+            val scale = minOf(1f, maxSide.toFloat() / maxOf(bitmap.width, bitmap.height))
+            val working = if (scale < 1f) {
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * scale).toInt(),
+                    (bitmap.height * scale).toInt(),
+                    true
+                )
+            } else {
+                bitmap
+            }
+
+            val pixels = IntArray(working.width * working.height)
+            working.getPixels(pixels, 0, working.width, 0, 0, working.width, working.height)
+
+            val source = RGBLuminanceSource(working.width, working.height, pixels)
+            val binaryBitmap = BinaryBitmap(HybridBinarizer(source))
+            val hints = mapOf<DecodeHintType, Any>(
+                DecodeHintType.POSSIBLE_FORMATS to listOf(
+                    BarcodeFormat.EAN_13,
+                    BarcodeFormat.EAN_8,
+                    BarcodeFormat.UPC_A,
+                    BarcodeFormat.UPC_E,
+                    BarcodeFormat.CODE_128
+                )
+            )
+
+            MultiFormatReader().decode(binaryBitmap, hints).text
+        } catch (e: Exception) {
+            null
+        }
+    }

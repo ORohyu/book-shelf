@@ -66,6 +66,7 @@ dependencies {
     // Retrofit 与协程
     implementation(libs.retrofit.core)
     implementation(libs.retrofit.gson)
+    implementation(libs.okhttp.core)
     implementation(libs.coroutines)
 
     // 图片加载与导航
@@ -73,4 +74,6 @@ dependencies {
     implementation(libs.navigation)
 
     implementation(libs.google.code.scanner)
+
+    implementation(libs.zxing.embedded)
 }
