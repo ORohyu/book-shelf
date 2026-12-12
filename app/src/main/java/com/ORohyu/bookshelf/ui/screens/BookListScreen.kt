@@ -1,9 +1,13 @@
 package com.ORohyu.bookshelf.ui.screens
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
@@ -73,6 +78,7 @@ fun BookListScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var showInputDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showPermissionDialog by remember { mutableStateOf(false) }
     var bookToDelete by remember { mutableStateOf<Book?>(null) }
     var manualIsbn by remember { mutableStateOf("") }
     var selectedStatus by rememberSaveable { mutableStateOf(STATUS_ALL) }
@@ -96,7 +102,35 @@ fun BookListScreen(
         }
     }
 
-    // 2. 从相册选择图片并解码条形码
+    // 2. 启动 ZXing 扫码
+    val startScan: () -> Unit = {
+        val options = ScanOptions()
+        // 图书背后的条形码通常是 EAN_13，如果有二维码也可以设成 ALL_CODE_TYPES
+        options.setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+        // 竖屏扫码，提示文字更贴合书籍条形码场景
+        options.setOrientationLocked(true)
+        options.setPrompt("请将图书条形码放入框内")
+        options.setCameraId(0) // 后置摄像头
+        options.setBeepEnabled(true)
+        options.setBarcodeImageEnabled(true)
+        // 竖屏下让扫描框呈较宽的矩形，方便扫横向条形码
+        // ZXing 4.3.0 的 ScanOptions 没有 setAspectRatio，改在自定义 CaptureActivity 里设置取景框尺寸
+        options.setCaptureActivity(PortraitCaptureActivity::class.java)
+        barcodeLauncher.launch(options)
+    }
+
+    // 3. 相机权限申请：有权限直接扫码，被拒绝则弹窗引导
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startScan()
+        } else {
+            showPermissionDialog = true
+        }
+    }
+
+    // 4. 从相册选择图片并解码条形码
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -113,23 +147,6 @@ fun BookListScreen(
         }
     }
 
-    // 3. 启动 ZXing 扫码
-    val startScan: () -> Unit = {
-        val options = ScanOptions()
-        // 图书背后的条形码通常是 EAN_13，如果有二维码也可以设成 ALL_CODE_TYPES
-        options.setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
-        // 竖屏扫码，提示文字更贴合书籍条形码场景
-        options.setOrientationLocked(true)
-        options.setPrompt("请将图书条形码放入框内")
-        options.setCameraId(0) // 后置摄像头
-        options.setBeepEnabled(true)
-        options.setBarcodeImageEnabled(true)
-        // 16:9 的取景比例，让竖屏下的扫描框呈较宽的矩形，方便扫横向条形码
-        // ZXing 4.3.0 的 ScanOptions 没有 setAspectRatio，改在自定义 CaptureActivity 里设置取景框尺寸
-        options.setCaptureActivity(PortraitCaptureActivity::class.java)
-        barcodeLauncher.launch(options)
-    }
-
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
@@ -139,7 +156,16 @@ fun BookListScreen(
                     TextButton(
                         onClick = {
                             showAddDialog = false
-                            startScan()
+                            val granted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.CAMERA
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                startScan()
+                            } else {
+                                // 没权限时先申请，回调里再决定扫码还是弹窗提示
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -195,7 +221,34 @@ fun BookListScreen(
         )
     }
 
-    // 长按书籍弹出的删除确认框（当前只提示，不执行真实删除）
+    // 相机权限被拒绝时的引导弹窗
+    if (showPermissionDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermissionDialog = false },
+            title = { Text("需要相机权限") },
+            text = {
+                Text("需要相机权限才能扫码，您可以选择前往设置开启，或者长按加号手动输入 ISBN。")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showPermissionDialog = false
+                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", context.packageName, null)
+                    }
+                    context.startActivity(intent)
+                }) {
+                    Text("去设置")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPermissionDialog = false }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
+    // 长按书籍弹出的删除确认框
     val targetBook = bookToDelete
     if (showDeleteDialog && targetBook != null) {
         AlertDialog(

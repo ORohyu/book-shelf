@@ -1,17 +1,34 @@
 package com.ORohyu.bookshelf.data.network
 
-// vvhan 图书查询接口返回结构：
-// {"success":true,"data":{"title":"活着","author":"余华","img":"https://...","pages":"191","summary":"..."}}
-// 查询失败时可能没有 data 字段，因此 data 允许为空
-data class BookResponse(
-    val success: Boolean = false,
-    val data: BookData? = null
+// Google Books 返回结构：
+// {
+//   "totalItems": 1,
+//   "items": [
+//     { "volumeInfo": {
+//         "title": "活着",
+//         "authors": ["余华"],
+//         "pageCount": 191,
+//         "imageLinks": { "thumbnail": "http://books.google.com/books/..." }
+//     } }
+//   ]
+// }
+data class BooksResponse(
+    val totalItems: Int? = null,
+    val items: List<BookItem>? = null
 )
 
-data class BookData(
+data class BookItem(
+    val volumeInfo: VolumeInfo? = null
+)
+
+data class VolumeInfo(
     val title: String? = null,
-    val author: String? = null,
-    val img: String? = null,
-    val pages: String? = null,
-    val summary: String? = null
+    val authors: List<String>? = null,
+    val imageLinks: ImageLinks? = null,
+    val pageCount: Int? = null
+)
+
+data class ImageLinks(
+    val thumbnail: String? = null,
+    val smallThumbnail: String? = null
 )

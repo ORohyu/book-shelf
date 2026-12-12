@@ -9,28 +9,34 @@ class BookRepository(
     private val api: BookApi,
     private val dao: BookDao
 ) {
-    // 1. 核心逻辑：根据 ISBN 请求国内图书 API 并存入数据库，失败时降级为本地数据
+    // 1. 核心逻辑：根据 ISBN 请求 Google Books 并存入数据库，失败时降级为本地数据
     suspend fun fetchAndSaveByIsbn(isbn: String): Book? {
         return withContext(Dispatchers.IO) {
             val normalizedIsbn = isbn.trim()
             if (normalizedIsbn.isEmpty()) return@withContext null
 
             try {
-                val response = api.searchByIsbn(normalizedIsbn)
-                val bookInfo = response.data
-                    ?.takeIf { response.success }
+                // Google Books 的查询语法：q=isbn:9787536692930
+                val response = api.searchByIsbn("isbn:$normalizedIsbn")
+                val volumeInfo = response.items
+                    ?.firstOrNull()
+                    ?.volumeInfo
                     ?: throw NoSuchElementException("未找到该 ISBN 对应的图书")
+
+                val authors = volumeInfo.authors
+                    ?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }
+                    ?.joinToString("、")
+                    ?.takeIf { it.isNotBlank() }
 
                 val book = Book(
                     isbn = normalizedIsbn,
-                    title = bookInfo.title?.takeIf { it.isNotBlank() } ?: "未知书名",
-                    authors = bookInfo.author?.takeIf { it.isNotBlank() } ?: "未知作者",
-                    // 接口偶尔会返回 http 图片地址，Android 会拦截，统一换成 https
-                    coverUrl = bookInfo.img
-                        ?.takeIf { it.isNotBlank() }
+                    title = volumeInfo.title?.takeIf { it.isNotBlank() } ?: "未知书名",
+                    authors = authors ?: "未知作者",
+                    // Google 的封面链接可能是 http，Android 会拦截，统一换成 https
+                    coverUrl = (volumeInfo.imageLinks?.thumbnail
+                        ?: volumeInfo.imageLinks?.smallThumbnail)
                         ?.replace("http://", "https://"),
-                    // pages 是字符串（如 "191"），尽量解析成整数，解析不了就记 0
-                    totalPages = bookInfo.pages?.filter(Char::isDigit)?.toIntOrNull() ?: 0,
+                    totalPages = volumeInfo.pageCount ?: 0,
                     lastReadAt = System.currentTimeMillis()
                 )
 
@@ -42,7 +48,7 @@ class BookRepository(
             } catch (e: Exception) {
                 e.printStackTrace()
 
-                // 国内接口请求失败或查无此书时，生成一条占位数据，保证断网也能成功添加
+                // 网络异常或 API 无结果时，生成一条占位数据，保证断网也能成功添加
                 val fallbackBook = Book(
                     isbn = normalizedIsbn,
                     title = "图书-${normalizedIsbn.takeLast(4)} (真实扫码)",
