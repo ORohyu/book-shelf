@@ -1,6 +1,8 @@
 package com.ORohyu.bookshelf.ui.screens
 
 import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -10,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,6 +30,8 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.ORohyu.bookshelf.data.Book
 import com.ORohyu.bookshelf.ui.viewmodel.BookViewModel
+import com.ORohyu.bookshelf.ui.viewmodel.NoteEntry
+import com.ORohyu.bookshelf.ui.viewmodel.parseNoteEntries
 import com.ORohyu.bookshelf.utils.ShareUtils
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -78,7 +83,20 @@ fun BookDetailScreen(
     }
 
     var currentPageInput by remember { mutableStateOf(book.currentPage.toString()) }
-    var noteInput by remember { mutableStateOf(book.note) }
+    // 只用于输入新笔记，不回显历史记录
+    var noteInput by remember { mutableStateOf("") }
+
+    // 历史记录默认最新在上（倒序），可切换为正序
+    var sortAscending by remember { mutableStateOf(false) }
+    val noteHistory = remember(book.note) { parseNoteEntries(book.note) }
+    val sortedNotes = remember(noteHistory, sortAscending) {
+        if (sortAscending) {
+            noteHistory.sortedBy { it.timestamp ?: "" }
+        } else {
+            noteHistory.sortedByDescending { it.timestamp ?: "" }
+        }
+    }
+    var noteToDelete by remember { mutableStateOf<NoteEntry?>(null) }
 
     // 控制预览弹窗的显示和保存生成的 Bitmap
     var showShareDialog by remember { mutableStateOf(false) }
@@ -248,8 +266,8 @@ fun BookDetailScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 阅读笔记
-            Text("阅读笔记", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
+            // 新增笔记
+            Text("新增笔记", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = noteInput,
@@ -260,7 +278,15 @@ fun BookDetailScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Button(
-                onClick = { viewModel.updateBookInfo(book, noteInput) },
+                onClick = {
+                    if (noteInput.isBlank()) {
+                        Toast.makeText(context, "笔记内容不能为空", Toast.LENGTH_SHORT).show()
+                    } else {
+                        viewModel.appendNote(book, noteInput)
+                        noteInput = ""
+                        Toast.makeText(context, "笔记已保存", Toast.LENGTH_SHORT).show()
+                    }
+                },
                 modifier = Modifier.align(Alignment.End),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -269,6 +295,69 @@ fun BookDetailScreen(
                 )
             ) {
                 Text("保存笔记")
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // 历史记录：支持时间正序/倒序，可单条删除
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("历史记录", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
+                TextButton(
+                    onClick = { sortAscending = !sortAscending },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF333333))
+                ) {
+                    Text(
+                        text = if (sortAscending) "时间正序 ↑" else "时间倒序 ↓",
+                        fontSize = 13.sp
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            if (sortedNotes.isEmpty()) {
+                Text("暂无历史记录，写下第一条笔记吧", fontSize = 14.sp, color = Color(0xFF999999))
+            } else {
+                sortedNotes.forEach { entry ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, Color(0xFFEEEEEE))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = entry.timestamp?.let { "【$it】" } ?: "未标记时间",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF999999)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = entry.content,
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF555555),
+                                    lineHeight = 20.sp
+                                )
+                            }
+                            IconButton(onClick = { noteToDelete = entry }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = "删除笔记",
+                                    tint = Color(0xFF999999),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -328,5 +417,33 @@ fun BookDetailScreen(
                 }
             }
         }
+    }
+
+    // 删除单条笔记的确认框
+    noteToDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { noteToDelete = null },
+            title = { Text("删除笔记") },
+            text = { Text("确定要删除这条笔记吗？删除后无法恢复。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteNote(book, target)
+                        noteToDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.Black)
+                ) {
+                    Text("删除")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { noteToDelete = null },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF333333))
+                ) {
+                    Text("取消")
+                }
+            }
+        )
     }
 }

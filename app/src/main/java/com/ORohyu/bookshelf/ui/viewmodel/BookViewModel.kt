@@ -10,6 +10,31 @@ import com.ORohyu.bookshelf.data.network.RetrofitClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+// 笔记历史分隔线，ViewModel 写入和 UI 拆分必须保持一致
+const val NOTE_DIVIDER = "-------------------"
+
+// 一条历史笔记：raw 用于删除定位，timestamp 可能为 null（旧数据）
+data class NoteEntry(val raw: String, val timestamp: String?, val content: String)
+
+private val NOTE_HEADER_REGEX = Regex("""^【(\d{4}-\d{2}-\d{2} \d{2}:\d{2})】""")
+
+fun parseNoteEntries(note: String): List<NoteEntry> =
+    if (note.isBlank()) {
+        emptyList()
+    } else {
+        note.split(NOTE_DIVIDER)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { raw ->
+                val match = NOTE_HEADER_REGEX.find(raw)
+                val content = if (match != null) raw.removeRange(match.range).trim() else raw
+                NoteEntry(raw = raw, timestamp = match?.groupValues?.get(1), content = content)
+            }
+    }
 
 class BookViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -62,11 +87,29 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // 保存笔记（不改动阅读进度，只更新笔记）
-    fun updateBookInfo(book: Book, newNote: String) {
+    // 追加一条带时间戳的笔记，旧笔记保留在分隔线下方（复用 note 字段，不改表结构）
+    fun appendNote(book: Book, newNote: String) {
+        val content = newNote.trim()
+        if (content.isEmpty()) return
+
         viewModelScope.launch {
-            val updatedBook = book.copy(note = newNote)
-            repository.updateBook(updatedBook)
+            val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
+            val entry = "【$timestamp】\n$content"
+            val mergedNote = if (book.note.isBlank()) {
+                entry
+            } else {
+                "$entry\n\n$NOTE_DIVIDER\n${book.note}"
+            }
+            repository.updateBook(book.copy(note = mergedNote))
+        }
+    }
+
+    // 删除一条历史笔记：解析剩余条目后重新拼接回 note 字段
+    fun deleteNote(book: Book, entry: NoteEntry) {
+        viewModelScope.launch {
+            val remaining = parseNoteEntries(book.note).filterNot { it.raw == entry.raw }
+            val mergedNote = remaining.joinToString("\n\n$NOTE_DIVIDER\n") { it.raw }
+            repository.updateBook(book.copy(note = mergedNote))
         }
     }
 
