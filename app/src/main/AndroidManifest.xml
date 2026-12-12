@@ -31,14 +31,15 @@
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
             android:screenOrientation="portrait"
-            tools:replace="screenOrientation" />
+            android:theme="@style/Theme.BookShelf.Scan"
+            tools:replace="screenOrientation,theme" />
 
         <!-- 自定义扫码页：宽扁取景框，方便扫书籍条形码 -->
         <activity
             android:name=".ui.scan.PortraitCaptureActivity"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:theme="@style/zxing_CaptureTheme" />
+            android:theme="@style/Theme.BookShelf.Scan" />
 
         <activity
             android:name=".MainActivity"

@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -21,16 +22,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,6 +93,14 @@ fun BookListScreen(
     } else {
         books.filter { it.status == selectedStatus }
     }
+
+    // 筛选芯片：选中为黑色胶囊，未选中为白底 + 极小阴影
+    val filterChipColors = FilterChipDefaults.filterChipColors(
+        containerColor = Color.White,
+        labelColor = Color(0xFF555555),
+        selectedContainerColor = Color(0xFF222222),
+        selectedLabelColor = Color.White
+    )
     val scope = rememberCoroutineScope()
 
     // 1. 注册 ZXing 扫码回调
@@ -153,7 +165,7 @@ fun BookListScreen(
             title = { Text("添加图书") },
             text = {
                 Column {
-                    TextButton(
+                    Button(
                         onClick = {
                             showAddDialog = false
                             val granted = ContextCompat.checkSelfPermission(
@@ -167,23 +179,40 @@ fun BookListScreen(
                                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black,
+                            contentColor = Color.White
+                        )
                     ) {
                         Text("相机扫码")
                     }
-                    TextButton(
+                    Button(
                         onClick = {
                             showAddDialog = false
                             galleryLauncher.launch("image/*")
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black,
+                            contentColor = Color.White
+                        )
                     ) {
                         Text("从相册选图")
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAddDialog = false }) {
+                TextButton(
+                    onClick = { showAddDialog = false },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF333333))
+                ) {
                     Text("取消")
                 }
             }
@@ -301,9 +330,13 @@ fun BookListScreen(
     }
 
     Scaffold(
+        containerColor = Color(0xFFF7F8FA),
         topBar = {
             TopAppBar(
                 title = { Text("我的书架", fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color(0xFFF7F8FA)
+                ),
                 actions = {
                     // 点击扫码，长按手动输入
                     Box(
@@ -335,10 +368,18 @@ fun BookListScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(STATUS_FILTERS) { status ->
+                    val isSelected = selectedStatus == status
                     FilterChip(
-                        selected = selectedStatus == status,
+                        selected = isSelected,
                         onClick = { selectedStatus = status },
-                        label = { Text(status) }
+                        label = { Text(status) },
+                        shape = RoundedCornerShape(50),
+                        border = null,
+                        colors = filterChipColors,
+                        modifier = Modifier.shadow(
+                            elevation = if (isSelected) 0.dp else 1.dp,
+                            shape = RoundedCornerShape(50)
+                        )
                     )
                 }
             }
@@ -348,14 +389,27 @@ fun BookListScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = if (selectedStatus == STATUS_ALL) {
-                            "书架空空如也，点击右上角扫码，长按手动输入~"
-                        } else {
-                            "「$selectedStatus」分类下还没有书籍"
-                        },
-                        color = Color.Gray
-                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MenuBook,
+                            contentDescription = null,
+                            tint = Color(0xFFB0B0B0),
+                            modifier = Modifier.size(96.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = if (selectedStatus == STATUS_ALL) {
+                                "书架空空如也，点击右上角扫码，长按手动输入~"
+                            } else {
+                                "「$selectedStatus」分类下还没有书籍"
+                            },
+                            color = Color(0xFFB0B0B0),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             } else {
                 LazyColumn(
@@ -392,21 +446,24 @@ fun BookItemCard(book: Book, onClick: () -> Unit, onLongClick: () -> Unit) {
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFEEEEEE)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(60.dp, 80.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color.LightGray),
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFF5F5F5)),
                 contentAlignment = Alignment.Center
             ) {
                 if (book.coverUrl == null) {
-                    Text("无封面", fontSize = 10.sp, color = Color.DarkGray)
+                    Text("无封面", fontSize = 10.sp, color = Color(0xFF999999))
                 } else {
                     AsyncImage(
                         model = book.coverUrl,
@@ -424,23 +481,34 @@ fun BookItemCard(book: Book, onClick: () -> Unit, onLongClick: () -> Unit) {
                     text = book.title,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
+                    color = Color(0xFF333333),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                // 书名与作者之间留出更明显的呼吸感
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = book.authors,
                     fontSize = 14.sp,
-                    color = Color.Gray,
+                    color = Color(0xFF666666),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = book.status,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Spacer(modifier = Modifier.height(10.dp))
+                // 极简中性标签：浅灰底 + 深灰字
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFFF0F0F0))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = book.status,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF666666)
+                    )
+                }
             }
         }
     }
