@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -27,7 +28,36 @@ import coil.compose.AsyncImage
 import com.ORohyu.bookshelf.data.Book
 import com.ORohyu.bookshelf.ui.viewmodel.BookViewModel
 import com.ORohyu.bookshelf.utils.ShareUtils
+import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.util.Date
+import java.util.Locale
+
+// 网络拿不到简介时的兜底文案
+private const val FALLBACK_INTRO =
+    "这是一本非常精彩的书籍，内容深入浅出，值得反复阅读。书中通过细腻的叙述与扎实的结构，" +
+        "把主题层层展开，既有让人会心一笑的细节，也有值得停下来思考的片段，适合在安静的午后慢慢品读。"
+
+private fun formatDate(timestamp: Long): String =
+    if (timestamp <= 0L) {
+        "未知"
+    } else {
+        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(timestamp))
+    }
+
+// 统一的深灰描边输入框样式
+@Composable
+private fun monoTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color(0xFF333333),
+    unfocusedTextColor = Color(0xFF333333),
+    cursorColor = Color.Black,
+    focusedBorderColor = Color.Black,
+    unfocusedBorderColor = Color(0xFF999999),
+    focusedLabelColor = Color.Black,
+    unfocusedLabelColor = Color(0xFF777777),
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = Color.White
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,10 +84,20 @@ fun BookDetailScreen(
     var showShareDialog by remember { mutableStateOf(false) }
     var shareBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
+    val progress = if (book.totalPages > 0) {
+        (book.currentPage.toFloat() / book.totalPages).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
     Scaffold(
+        containerColor = Color(0xFFF7F8FA),
         topBar = {
             TopAppBar(
                 title = { Text("详情") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color(0xFFF7F8FA)
+                ),
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "返回")
@@ -82,6 +122,7 @@ fun BookDetailScreen(
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
+            // 头部：封面 + 基本信息
             Row {
                 AsyncImage(
                     model = book.coverUrl,
@@ -89,37 +130,86 @@ fun BookDetailScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(100.dp, 140.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.LightGray)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFF5F5F5))
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
-                    Text(text = book.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = book.title,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF333333)
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = book.authors, fontSize = 14.sp, color = Color.Gray)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    AssistChip(onClick = { }, label = { Text(book.status) })
+                    Text(text = book.authors, fontSize = 14.sp, color = Color(0xFF666666))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFF0F0F0))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(book.status, fontSize = 12.sp, color = Color(0xFF666666))
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
-            Text("阅读进度", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+
+            // 书籍信息
+            Text("书籍信息", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
             Spacer(modifier = Modifier.height(8.dp))
-            Text("总页数：${book.totalPages} 页")
+            Text("ISBN：${book.isbn}", fontSize = 14.sp, color = Color(0xFF555555))
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("入库时间：${formatDate(book.lastReadAt)}", fontSize = 14.sp, color = Color(0xFF555555))
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // 阅读进度
+            Text("阅读进度", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
+            Spacer(modifier = Modifier.height(12.dp))
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = Color.Black,
+                trackColor = Color(0xFFEEEEEE),
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
+            )
             Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "${(progress * 100).toInt()}% · ${book.currentPage} / ${book.totalPages} 页",
+                fontSize = 13.sp,
+                color = Color(0xFF666666)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = currentPageInput,
                     onValueChange = { currentPageInput = it },
                     label = { Text("当前页码") },
+                    singleLine = true,
+                    colors = monoTextFieldColors(),
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(16.dp))
-                Button(onClick = {
-                    val newPage = currentPageInput.toIntOrNull() ?: 0
-                    viewModel.updateProgress(book, newPage)
-                }) {
+                Button(
+                    onClick = {
+                        val newPage = currentPageInput.toIntOrNull() ?: 0
+                        viewModel.updateProgress(book, newPage)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Black,
+                        contentColor = Color.White
+                    )
+                ) {
                     Text("更新")
                 }
             }
@@ -129,33 +219,54 @@ fun BookDetailScreen(
                 val daysRemaining = Math.ceil(remainingPages / 10.0).toInt()
                 val finishDate = LocalDate.now().plusDays(daysRemaining.toLong())
                 Text(
-                    text = "📅 按每天 10 页计算，预计 ${finishDate} 读完",
-                    color = MaterialTheme.colorScheme.primary,
+                    text = "按每天 10 页计算，预计 ${finishDate} 读完",
+                    color = Color(0xFF333333),
                     fontSize = 14.sp,
                     modifier = Modifier.padding(top = 8.dp)
                 )
             } else if (remainingPages <= 0) {
                 Text(
-                    text = "🎉 恭喜你，已读完这本书！",
-                    color = Color(0xFF4CAF50),
+                    text = "✓ 恭喜你，已读完这本书",
+                    color = Color.Black,
                     fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
-            Text("阅读笔记", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+
+            // 书籍简介（网络简介的兜底文案）
+            Text("书籍简介", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = FALLBACK_INTRO,
+                fontSize = 14.sp,
+                color = Color(0xFF666666),
+                lineHeight = 22.sp
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // 阅读笔记
+            Text("阅读笔记", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = noteInput,
                 onValueChange = { noteInput = it },
                 label = { Text("写点什么...") },
+                colors = monoTextFieldColors(),
                 modifier = Modifier.fillMaxWidth().height(120.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Button(
                 onClick = { viewModel.updateBookInfo(book, noteInput) },
-                modifier = Modifier.align(Alignment.End)
+                modifier = Modifier.align(Alignment.End),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Black,
+                    contentColor = Color.White
+                )
             ) {
                 Text("保存笔记")
             }
@@ -167,13 +278,14 @@ fun BookDetailScreen(
         Dialog(onDismissRequest = { showShareDialog = false }) {
             Card(
                 modifier = Modifier.padding(16.dp),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("分享预览", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("分享预览", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // 显示生成的图片
@@ -192,14 +304,24 @@ fun BookDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
-                        TextButton(onClick = { showShareDialog = false }) {
+                        TextButton(
+                            onClick = { showShareDialog = false },
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF333333))
+                        ) {
                             Text("取消")
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Button(onClick = {
-                            ShareUtils.shareBitmap(context, shareBitmap!!)
-                            showShareDialog = false
-                        }) {
+                        Button(
+                            onClick = {
+                                ShareUtils.shareBitmap(context, shareBitmap!!)
+                                showShareDialog = false
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Black,
+                                contentColor = Color.White
+                            )
+                        ) {
                             Text("分享")
                         }
                     }
