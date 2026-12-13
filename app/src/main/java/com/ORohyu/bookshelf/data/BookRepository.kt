@@ -9,34 +9,32 @@ class BookRepository(
     private val api: BookApi,
     private val dao: BookDao
 ) {
-    // 1. 核心逻辑：根据 ISBN 请求 Google Books 并存入数据库，失败时降级为本地数据
+    // 1. 核心逻辑：根据 ISBN 请求 Open Library 并存入数据库，失败时降级为本地数据
     suspend fun fetchAndSaveByIsbn(isbn: String): Book? {
         return withContext(Dispatchers.IO) {
             val normalizedIsbn = isbn.trim()
             if (normalizedIsbn.isEmpty()) return@withContext null
 
             try {
-                // Google Books 的查询语法：q=isbn:9787536692930
-                val response = api.searchByIsbn("isbn:$normalizedIsbn")
-                val volumeInfo = response.items
-                    ?.firstOrNull()
-                    ?.volumeInfo
+                // bibkeys 必须带 "ISBN:" 前缀，例如 ISBN:9780140328721
+                val response = api.searchByIsbn("ISBN:$normalizedIsbn")
+                // 返回 Map 的 key 就是 "ISBN:xxxx"，未命中时为空 Map
+                val bookInfo = response.values.firstOrNull()
                     ?: throw NoSuchElementException("未找到该 ISBN 对应的图书")
 
-                val authors = volumeInfo.authors
-                    ?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }
+                val authors = bookInfo.authors
+                    ?.mapNotNull { it.name?.takeIf { name -> name.isNotBlank() } }
                     ?.joinToString("、")
                     ?.takeIf { it.isNotBlank() }
 
                 val book = Book(
                     isbn = normalizedIsbn,
-                    title = volumeInfo.title?.takeIf { it.isNotBlank() } ?: "未知书名",
+                    title = bookInfo.title?.takeIf { it.isNotBlank() } ?: "未知书名",
                     authors = authors ?: "未知作者",
-                    // Google 的封面链接可能是 http，Android 会拦截，统一换成 https
-                    coverUrl = (volumeInfo.imageLinks?.thumbnail
-                        ?: volumeInfo.imageLinks?.smallThumbnail)
+                    // 优先 medium（列表展示够用），没有再退回 large；保险起见仍把 http 换成 https
+                    coverUrl = (bookInfo.cover?.medium ?: bookInfo.cover?.large)
                         ?.replace("http://", "https://"),
-                    totalPages = volumeInfo.pageCount ?: 0,
+                    totalPages = bookInfo.numberOfPages ?: 0,
                     lastReadAt = System.currentTimeMillis()
                 )
 

@@ -5,7 +5,11 @@ import retrofit2.http.Query
 
 interface BookApi {
     // 请求地址类似：
-    // https://www.googleapis.com/books/v1/volumes?q=isbn:9787536692930
-    @GET("books/v1/volumes")
-    suspend fun searchByIsbn(@Query("q") query: String): BooksResponse
+    // https://openlibrary.org/api/books?bibkeys=ISBN:9780140328721&format=json&jscmd=data
+    @GET("api/books")
+    suspend fun searchByIsbn(
+        @Query("bibkeys") bibkey: String,
+        @Query("format") format: String = "json",
+        @Query("jscmd") jscmd: String = "data"
+    ): Map<String, OpenLibraryBook>
 }

@@ -6,7 +6,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
-    private const val BASE_URL = "https://www.googleapis.com/"
+    private const val BASE_URL = "https://openlibrary.org/"
     private const val TIMEOUT_SECONDS = 3L
 
     // 断网或弱网时快速失败，避免扫码添加一直卡在 Loading

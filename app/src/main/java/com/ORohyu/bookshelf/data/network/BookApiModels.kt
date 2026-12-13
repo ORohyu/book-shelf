@@ -1,34 +1,32 @@
 package com.ORohyu.bookshelf.data.network
 
-// Google Books 返回结构：
+// Open Library 返回的是动态对象，key 为 "ISBN:xxxx"：
 // {
-//   "totalItems": 1,
-//   "items": [
-//     { "volumeInfo": {
-//         "title": "活着",
-//         "authors": ["余华"],
-//         "pageCount": 191,
-//         "imageLinks": { "thumbnail": "http://books.google.com/books/..." }
-//     } }
-//   ]
+//   "ISBN:9780140328721": {
+//     "title": "Fantastic Mr. Fox",
+//     "authors": [{ "name": "Roald Dahl", "url": "..." }],
+//     "number_of_pages": 96,
+//     "cover": {
+//       "small": "https://covers.openlibrary.org/b/id/240727-S.jpg",
+//       "medium": "https://covers.openlibrary.org/b/id/240727-M.jpg",
+//       "large": "https://covers.openlibrary.org/b/id/240727-L.jpg"
+//     }
+//   }
 // }
-data class BooksResponse(
-    val totalItems: Int? = null,
-    val items: List<BookItem>? = null
-)
-
-data class BookItem(
-    val volumeInfo: VolumeInfo? = null
-)
-
-data class VolumeInfo(
+data class OpenLibraryBook(
     val title: String? = null,
-    val authors: List<String>? = null,
-    val imageLinks: ImageLinks? = null,
-    val pageCount: Int? = null
+    val authors: List<OpenLibraryAuthor>? = null,
+    val cover: OpenLibraryCover? = null,
+    @com.google.gson.annotations.SerializedName("number_of_pages")
+    val numberOfPages: Int? = null
 )
 
-data class ImageLinks(
-    val thumbnail: String? = null,
-    val smallThumbnail: String? = null
+data class OpenLibraryAuthor(
+    val name: String? = null
+)
+
+data class OpenLibraryCover(
+    val small: String? = null,
+    val medium: String? = null,
+    val large: String? = null
 )
