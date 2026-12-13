@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动页图标：黑白极简的打开书本 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 左页 -->
+    <path
+        android:fillColor="#111111"
+        android:pathData="M30,32 L52,37 L52,80 L30,75 Z" />
+
+    <!-- 右页 -->
+    <path
+        android:fillColor="#111111"
+        android:pathData="M78,32 L56,37 L56,80 L78,75 Z" />
+
+    <!-- 书脊留白 -->
+    <path
+        android:fillColor="#F7F8FA"
+        android:pathData="M52,37 L56,37 L56,80 L52,80 Z" />
+</vector>

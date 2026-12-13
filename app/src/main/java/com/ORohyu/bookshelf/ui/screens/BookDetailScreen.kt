@@ -5,8 +5,11 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -101,6 +104,32 @@ fun BookDetailScreen(
     // 控制预览弹窗的显示和保存生成的 Bitmap
     var showShareDialog by remember { mutableStateOf(false) }
     var shareBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var themeType by remember { mutableStateOf(0) }
+    var shareCoverBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    // 分享卡片里只展示最新一条笔记，避免把历史分隔线也画进去
+    val latestNote = remember(book.note) {
+        parseNoteEntries(book.note).firstOrNull()?.content ?: ""
+    }
+
+    // 打开弹窗或切换模板时重新生成预览图
+    LaunchedEffect(showShareDialog, themeType) {
+        if (!showShareDialog) return@LaunchedEffect
+        if (shareCoverBitmap == null && !book.coverUrl.isNullOrBlank()) {
+            shareCoverBitmap = ShareUtils.loadCoverBitmap(context, book.coverUrl)
+        }
+        shareBitmap = ShareUtils.generateShareCard(
+            context = context,
+            title = book.title,
+            author = book.authors,
+            note = latestNote,
+            status = book.status,
+            currentPage = book.currentPage,
+            totalPages = book.totalPages,
+            coverBitmap = shareCoverBitmap,
+            themeType = themeType
+        )
+    }
 
     val progress = if (book.totalPages > 0) {
         (book.currentPage.toFloat() / book.totalPages).coerceIn(0f, 1f)
@@ -122,11 +151,7 @@ fun BookDetailScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        // 点击分享：生成图片并显示弹窗
-                        shareBitmap = ShareUtils.generateShareCard(context, book.title, book.authors, book.note)
-                        showShareDialog = true
-                    }) {
+                    IconButton(onClick = { showShareDialog = true }) {
                         Icon(Icons.Default.Share, contentDescription = "分享卡片")
                     }
                 }
@@ -388,6 +413,30 @@ fun BookDetailScreen(
                         contentScale = ContentScale.Fit
                     )
 
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("选择模板", fontSize = 12.sp, color = Color(0xFF999999))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        ShareThemeSwatch(
+                            label = "极简白",
+                            color = Color.White,
+                            selected = themeType == 0,
+                            onClick = { themeType = 0 }
+                        )
+                        ShareThemeSwatch(
+                            label = "暗夜黑",
+                            color = Color(0xFF1C1C1E),
+                            selected = themeType == 1,
+                            onClick = { themeType = 1 }
+                        )
+                        ShareThemeSwatch(
+                            label = "莫兰迪灰",
+                            color = Color(0xFFE6E4E0),
+                            selected = themeType == 2,
+                            onClick = { themeType = 2 }
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -444,6 +493,35 @@ fun BookDetailScreen(
                     Text("取消")
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun ShareThemeSwatch(
+    label: String,
+    color: Color,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(color)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) Color.Black else Color(0xFFDDDDDD),
+                    shape = CircleShape
+                )
+                .clickable(onClick = onClick)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            color = if (selected) Color(0xFF333333) else Color(0xFF999999)
         )
     }
 }
