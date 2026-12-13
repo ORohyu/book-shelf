@@ -1,6 +1,7 @@
 package com.ORohyu.bookshelf.data
 
 import com.ORohyu.bookshelf.data.network.BookApi
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,13 +28,24 @@ class BookRepository(
                     ?.joinToString("、")
                     ?.takeIf { it.isNotBlank() }
 
+                // 清理可能的空格/换行，并统一成 https（Android 默认限制明文流量）
+                var coverUrl = (bookInfo.cover?.medium ?: bookInfo.cover?.large)
+                    ?.trim()
+                    ?.replace("http://", "https://")
+                    ?.takeIf { it.isNotBlank() }
+
+                // data 接口没给封面时，再查一次 search.json 的 cover_i 兜底（失败不影响主流程）
+                if (coverUrl == null) {
+                    coverUrl = findCoverBySearch(normalizedIsbn)
+                }
+
+                Log.d("CoverDebug", "ISBN=$normalizedIsbn, 最终拿到的封面URL: $coverUrl")
+
                 val book = Book(
                     isbn = normalizedIsbn,
                     title = bookInfo.title?.takeIf { it.isNotBlank() } ?: "未知书名",
                     authors = authors ?: "未知作者",
-                    // 优先 medium（列表展示够用），没有再退回 large；保险起见仍把 http 换成 https
-                    coverUrl = (bookInfo.cover?.medium ?: bookInfo.cover?.large)
-                        ?.replace("http://", "https://"),
+                    coverUrl = coverUrl,
                     totalPages = bookInfo.numberOfPages ?: 0,
                     lastReadAt = System.currentTimeMillis()
                 )
@@ -77,4 +89,21 @@ class BookRepository(
     suspend fun deleteBook(book: Book) = withContext(Dispatchers.IO) {
         dao.delete(book)
     }
+
+    // 6. 为历史数据里 coverUrl 为空的书籍补齐封面（不改动阅读进度等字段）
+    suspend fun backfillMissingCovers() = withContext(Dispatchers.IO) {
+        dao.getBooksWithoutCover().forEach { book ->
+            val cover = findCoverBySearch(book.isbn) ?: return@forEach
+            Log.d("CoverDebug", "补全封面 ISBN=${book.isbn}: $cover")
+            dao.insertOrUpdate(book.copy(coverUrl = cover))
+        }
+    }
+
+    private suspend fun findCoverBySearch(isbn: String): String? =
+        runCatching { api.searchCoverId(isbn) }
+            .getOrNull()
+            ?.docs
+            ?.firstOrNull()
+            ?.coverId
+            ?.let { "https://covers.openlibrary.org/b/id/$it-M.jpg" }
 }

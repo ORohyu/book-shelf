@@ -17,6 +17,10 @@ interface BookDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(book: Book)
 
+    // 仅用于补齐缺失封面（一次性查询，不改表结构）
+    @Query("SELECT * FROM books WHERE coverUrl IS NULL")
+    suspend fun getBooksWithoutCover(): List<Book>
+
     // 删除一本书
     @Delete
     suspend fun delete(book: Book)

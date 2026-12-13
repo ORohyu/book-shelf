@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -117,8 +117,8 @@ fun BookListScreen(
     // 2. 启动 ZXing 扫码
     val startScan: () -> Unit = {
         val options = ScanOptions()
-        // 图书背后的条形码通常是 EAN_13，如果有二维码也可以设成 ALL_CODE_TYPES
-        options.setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+        // 只识别一维条形码（EAN/UPC/Code128 等），去掉二维码干扰，提升解析速度
+        options.setDesiredBarcodeFormats(ScanOptions.ONE_D_CODE_TYPES)
         // 竖屏扫码，提示文字更贴合书籍条形码场景
         options.setOrientationLocked(true)
         options.setPrompt("请将图书条形码放入框内")
@@ -515,11 +515,31 @@ fun BookItemCard(book: Book, onClick: () -> Unit, onLongClick: () -> Unit) {
                 if (book.coverUrl == null) {
                     Text("无封面", fontSize = 10.sp, color = Color(0xFF999999))
                 } else {
-                    AsyncImage(
-                        model = book.coverUrl,
+                    SubcomposeAsyncImage(
+                        model = book.coverUrl?.trim(),
                         contentDescription = "封面",
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        loading = {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color(0xFFB0B0B0)
+                                )
+                            }
+                        },
+                        error = {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("无封面", fontSize = 10.sp, color = Color(0xFF999999))
+                            }
+                        }
                     )
                 }
             }

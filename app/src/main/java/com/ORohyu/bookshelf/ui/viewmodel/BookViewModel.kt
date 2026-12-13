@@ -41,6 +41,13 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = AppDatabase.getDatabase(application).bookDao()
     private val repository = BookRepository(RetrofitClient.api, dao)
 
+    init {
+        // 启动时静默补齐历史数据里缺失的封面（Room 的 Flow 会自动刷新列表）
+        viewModelScope.launch {
+            repository.backfillMissingCovers()
+        }
+    }
+
     // 所有书籍列表的 Flow
     val allBooks = repository.getAllBooks()
 
