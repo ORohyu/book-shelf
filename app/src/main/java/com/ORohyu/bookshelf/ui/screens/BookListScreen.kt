@@ -162,7 +162,11 @@ fun BookListScreen(
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("添加图书") },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(16.dp),
+            title = {
+                Text("添加图书", color = Color(0xFF333333), fontWeight = FontWeight.Bold)
+            },
             text = {
                 Column {
                     Button(
@@ -222,28 +226,49 @@ fun BookListScreen(
     if (showInputDialog) {
         AlertDialog(
             onDismissRequest = { showInputDialog = false },
-            title = { Text("手动添加图书") },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(16.dp),
+            title = {
+                Text("手动添加图书", color = Color(0xFF333333), fontWeight = FontWeight.Bold)
+            },
             text = {
                 OutlinedTextField(
                     value = manualIsbn,
                     onValueChange = { manualIsbn = it },
                     label = { Text("请输入 ISBN (纯数字)") },
-                    singleLine = true
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Black,
+                        unfocusedBorderColor = Color(0xFF999999),
+                        cursorColor = Color.Black,
+                        focusedLabelColor = Color.Black,
+                        unfocusedLabelColor = Color(0xFF777777)
+                    )
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    if (manualIsbn.isNotBlank()) {
-                        viewModel.addBookByIsbn(manualIsbn)
-                        manualIsbn = ""
-                        showInputDialog = false
-                    }
-                }) {
+                Button(
+                    onClick = {
+                        if (manualIsbn.isNotBlank()) {
+                            viewModel.addBookByIsbn(manualIsbn)
+                            manualIsbn = ""
+                            showInputDialog = false
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Black,
+                        contentColor = Color.White
+                    )
+                ) {
                     Text("添加")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showInputDialog = false }) {
+                TextButton(
+                    onClick = { showInputDialog = false },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF999999))
+                ) {
                     Text("取消")
                 }
             }
@@ -254,23 +279,36 @@ fun BookListScreen(
     if (showPermissionDialog) {
         AlertDialog(
             onDismissRequest = { showPermissionDialog = false },
-            title = { Text("需要相机权限") },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(16.dp),
+            title = {
+                Text("需要相机权限", color = Color(0xFF333333), fontWeight = FontWeight.Bold)
+            },
             text = {
-                Text("需要相机权限才能扫码，您可以选择前往设置开启，或者长按加号手动输入 ISBN。")
+                Text(
+                    "需要相机权限才能扫码，您可以选择前往设置开启，或者长按加号手动输入 ISBN。",
+                    color = Color(0xFF333333)
+                )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showPermissionDialog = false
-                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = Uri.fromParts("package", context.packageName, null)
-                    }
-                    context.startActivity(intent)
-                }) {
-                    Text("去设置")
+                TextButton(
+                    onClick = {
+                        showPermissionDialog = false
+                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        }
+                        context.startActivity(intent)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.Black)
+                ) {
+                    Text("去设置", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPermissionDialog = false }) {
+                TextButton(
+                    onClick = { showPermissionDialog = false },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF999999))
+                ) {
                     Text("取消")
                 }
             }
@@ -285,22 +323,34 @@ fun BookListScreen(
                 showDeleteDialog = false
                 bookToDelete = null
             },
-            title = { Text("删除书籍") },
-            text = { Text("确定要删除《${targetBook.title}》吗？") },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(16.dp),
+            title = {
+                Text("删除书籍", color = Color(0xFF333333), fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text("确定要删除《${targetBook.title}》吗？", color = Color(0xFF333333))
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    targetBook?.let { viewModel.deleteBook(it) }
-                    showDeleteDialog = false
-                    bookToDelete = null
-                }) {
-                    Text("删除")
+                TextButton(
+                    onClick = {
+                        targetBook?.let { viewModel.deleteBook(it) }
+                        showDeleteDialog = false
+                        bookToDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.Black)
+                ) {
+                    Text("删除", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showDeleteDialog = false
-                    bookToDelete = null
-                }) {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        bookToDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF999999))
+                ) {
                     Text("取消")
                 }
             }
