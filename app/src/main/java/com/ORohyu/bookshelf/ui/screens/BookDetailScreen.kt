@@ -283,7 +283,7 @@ fun BookDetailScreen(
             Text("书籍简介", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = FALLBACK_INTRO,
+                text = book.description.ifBlank { FALLBACK_INTRO },
                 fontSize = 14.sp,
                 color = Color(0xFF666666),
                 lineHeight = 22.sp

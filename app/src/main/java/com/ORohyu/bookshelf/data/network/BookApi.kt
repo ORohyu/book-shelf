@@ -12,11 +12,11 @@ interface BookApi {
         @Query("jscmd") jscmd: String = "data"
     ): Map<String, OpenLibraryBook>
 
-    // https://openlibrary.org/search.json?isbn=xxx&fields=cover_i&limit=1
+    // https://openlibrary.org/search.json?isbn=xxx&fields=cover_i,first_sentence&limit=1
     @GET("search.json")
-    suspend fun searchCoverId(
+    suspend fun searchBookExtras(
         @Query("isbn") isbn: String,
-        @Query("fields") fields: String = "cover_i",
+        @Query("fields") fields: String = "cover_i,first_sentence",
         @Query("limit") limit: Int = 1
     ): CoverSearchResponse
 }

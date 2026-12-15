@@ -1,7 +1,10 @@
 package com.ORohyu.bookshelf.data
 
 import android.util.Log
+import com.google.gson.JsonElement
 import com.ORohyu.bookshelf.data.network.BookApi
+import com.ORohyu.bookshelf.data.network.CoverSearchDoc
+import com.ORohyu.bookshelf.data.network.OpenLibraryBook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,11 +59,20 @@ class BookRepository(
             ?.replace("http://", "https://")
             ?.takeIf { it.isNotBlank() }
 
-        if (coverUrl == null) {
-            coverUrl = findCoverBySearch(isbn)
+        var description = extractDescription(bookInfo)
+
+        if (coverUrl == null || description.isBlank()) {
+            val extras = searchExtras(isbn)
+            if (coverUrl == null) {
+                coverUrl = extras?.coverId?.let { "https://covers.openlibrary.org/b/id/$it-M.jpg" }
+            }
+            if (description.isBlank()) {
+                description = extractFirstSentence(extras?.firstSentence).orEmpty()
+            }
         }
 
         Log.d("CoverDebug", "ISBN=$isbn, cover URL: $coverUrl")
+        Log.d("DescriptionDebug", "ISBN=$isbn, description length=${description.length}")
 
         return Book(
             isbn = isbn,
@@ -68,7 +80,8 @@ class BookRepository(
             authors = authors ?: "未知作者",
             coverUrl = coverUrl,
             totalPages = bookInfo.numberOfPages ?: 0,
-            lastReadAt = System.currentTimeMillis()
+            lastReadAt = System.currentTimeMillis(),
+            description = description
         )
     }
 
@@ -87,22 +100,65 @@ class BookRepository(
     // Backfill missing covers for existing rows without touching other fields
     suspend fun backfillMissingCovers() = withContext(Dispatchers.IO) {
         dao.getBooksWithoutCover().forEach { book ->
-            val cover = findCoverBySearch(book.isbn) ?: return@forEach
+            val cover = searchExtras(book.isbn)?.coverId
+                ?.let { "https://covers.openlibrary.org/b/id/$it-M.jpg" }
+                ?: return@forEach
             Log.d("CoverDebug", "backfill cover ISBN=${book.isbn}: $cover")
             dao.insertOrUpdate(book.copy(coverUrl = cover))
         }
     }
 
-    private suspend fun findCoverBySearch(isbn: String): String? =
+    private suspend fun searchExtras(isbn: String): CoverSearchDoc? =
         try {
-            api.searchCoverId(isbn)
-                .docs
-                ?.firstOrNull()
-                ?.coverId
-                ?.let { "https://covers.openlibrary.org/b/id/$it-M.jpg" }
+            api.searchBookExtras(isbn).docs?.firstOrNull()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             null
         }
+
+    private fun extractDescription(bookInfo: OpenLibraryBook): String {
+        val excerpt = bookInfo.excerpts
+            ?.mapNotNull { it.text?.trim()?.takeIf(String::isNotEmpty) }
+            ?.firstOrNull()
+        if (!excerpt.isNullOrBlank()) return excerpt
+
+        val notes = extractNotes(bookInfo.notes)
+        if (!notes.isNullOrBlank()) return notes
+
+        return bookInfo.subjects
+            ?.mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) }
+            ?.take(5)
+            ?.joinToString("、")
+            .orEmpty()
+    }
+
+    private fun extractNotes(element: JsonElement?): String? {
+        if (element == null || element.isJsonNull) return null
+        return when {
+            element.isJsonPrimitive -> element.asString.trim().takeIf { it.isNotEmpty() }
+            element.isJsonObject -> {
+                val value = element.asJsonObject.get("value")
+                if (value != null && value.isJsonPrimitive) {
+                    value.asString.trim().takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                }
+            }
+            else -> null
+        }
+    }
+
+    private fun extractFirstSentence(element: JsonElement?): String? {
+        if (element == null || element.isJsonNull) return null
+        return when {
+            element.isJsonPrimitive -> element.asString.trim().takeIf { it.isNotEmpty() }
+            element.isJsonArray -> element.asJsonArray.firstOrNull()
+                ?.takeIf { it.isJsonPrimitive }
+                ?.asString
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+            else -> null
+        }
+    }
 }

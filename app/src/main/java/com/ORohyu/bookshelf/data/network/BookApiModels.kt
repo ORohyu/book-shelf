@@ -1,23 +1,16 @@
 package com.ORohyu.bookshelf.data.network
 
-// {
-//   "ISBN:9780140328721": {
-//     "title": "Fantastic Mr. Fox",
-//     "authors": [{ "name": "Roald Dahl", "url": "..." }],
-//     "number_of_pages": 96,
-//     "cover": {
-//       "small": "https://covers.openlibrary.org/b/id/240727-S.jpg",
-//       "medium": "https://covers.openlibrary.org/b/id/240727-M.jpg",
-//       "large": "https://covers.openlibrary.org/b/id/240727-L.jpg"
-//     }
-//   }
-// }
+import com.google.gson.JsonElement
+
 data class OpenLibraryBook(
     val title: String? = null,
     val authors: List<OpenLibraryAuthor>? = null,
     val cover: OpenLibraryCover? = null,
     @com.google.gson.annotations.SerializedName("number_of_pages")
-    val numberOfPages: Int? = null
+    val numberOfPages: Int? = null,
+    val excerpts: List<OpenLibraryExcerpt>? = null,
+    val notes: JsonElement? = null,
+    val subjects: List<OpenLibrarySubject>? = null
 )
 
 data class OpenLibraryAuthor(
@@ -30,11 +23,21 @@ data class OpenLibraryCover(
     val large: String? = null
 )
 
+data class OpenLibraryExcerpt(
+    val text: String? = null
+)
+
+data class OpenLibrarySubject(
+    val name: String? = null
+)
+
 data class CoverSearchResponse(
     val docs: List<CoverSearchDoc>? = null
 )
 
 data class CoverSearchDoc(
     @com.google.gson.annotations.SerializedName("cover_i")
-    val coverId: Long? = null
+    val coverId: Long? = null,
+    @com.google.gson.annotations.SerializedName("first_sentence")
+    val firstSentence: JsonElement? = null
 )

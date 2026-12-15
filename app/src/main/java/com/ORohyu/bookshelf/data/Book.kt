@@ -13,5 +13,6 @@ data class Book(
     val currentPage: Int = 0,
     val status: String = "想读",
     val note: String = "",
-    val lastReadAt: Long = 0L
+    val lastReadAt: Long = 0L,
+    val description: String = ""
 )

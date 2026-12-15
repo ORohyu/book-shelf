@@ -22,7 +22,7 @@
 - R8 keep rules belong in `app/src/main/keepRules/` (AGP 9 location), not a `proguard-rules.pro`.
 
 ## Data and network gotchas
-- Room DB is `book_database`, version 1, `exportSchema = false`, with no migration/fallback configured. Changing `Book` requires a version bump plus explicit migration (`AppDatabase.kt`).
+- Room DB is `book_database`, version 2, `exportSchema = false`, with explicit `MIGRATION_1_2` (adds `description TEXT NOT NULL DEFAULT ''`) in `AppDatabase.kt`. Never use destructive migrations; bump the version and add a migration when `Book` changes.
 - `Book.isbn` is the primary key (String); list/detail use it as identity.
 - `BookRepository.fetchAndSaveByIsbn` calls `BookApi` (Open Library, `https://openlibrary.org/api/books`) with `bibkeys=ISBN:<isbn>&format=json&jscmd=data`; on any exception or empty result it falls back to local fake data (`图书-XXXX (真实扫码)`, 300 pages) so offline use still works. OkHttp call/connect/read/write timeouts are 3 s; cover URLs are rewritten from `http://` to `https://`.
 - Status values are plain Chinese strings flowing through `Book.status`, `BookDao.getBooksByStatus`, and `BookViewModel.updateProgress`: `想读` (default), `在读`, `已读完`. Keep them exact and consistent.
