@@ -21,7 +21,6 @@ import java.io.FileOutputStream
 
 object ShareUtils {
 
-    // 三种分享卡片模板：0=极简白，1=暗夜黑，2=莫兰迪灰
     private data class ShareTheme(
         val background: Int,
         val card: Int,
@@ -76,7 +75,6 @@ object ShareUtils {
         else -> whiteTheme
     }
 
-    // 网络封面转 Bitmap（失败返回 null，卡片里用占位方块兜底）
     suspend fun loadCoverBitmap(context: Context, url: String?): Bitmap? = withContext(Dispatchers.IO) {
         if (url.isNullOrBlank()) return@withContext null
         runCatching {
@@ -90,7 +88,6 @@ object ShareUtils {
         }.getOrNull()
     }
 
-    // 1. 绘制分享卡片 Bitmap
     fun generateShareCard(
         context: Context,
         title: String,
@@ -108,17 +105,14 @@ object ShareUtils {
         val canvas = Canvas(bitmap)
         val theme = themeOf(themeType)
 
-        // 背景
         canvas.drawColor(theme.background)
 
-        // 卡片主体
         val cardRect = RectF(40f, 40f, width - 40f, height - 40f)
         canvas.drawRoundRect(
             cardRect, 40f, 40f,
             Paint().apply { color = theme.card; isAntiAlias = true }
         )
 
-        // 封面：正方形区域 + 圆角裁剪
         val coverRect = RectF(240f, 100f, 560f, 420f)
         val coverPath = Path().apply {
             addRoundRect(coverRect, 28f, 28f, Path.Direction.CW)
@@ -126,7 +120,6 @@ object ShareUtils {
         canvas.save()
         canvas.clipPath(coverPath)
         if (coverBitmap != null) {
-            // 居中裁剪成正方形
             val side = minOf(coverBitmap.width, coverBitmap.height)
             val left = (coverBitmap.width - side) / 2
             val top = (coverBitmap.height - side) / 2
@@ -155,7 +148,6 @@ object ShareUtils {
         }
         canvas.restore()
 
-        // 书名
         val titlePaint = Paint().apply {
             color = theme.title
             isAntiAlias = true
@@ -166,7 +158,6 @@ object ShareUtils {
         fitTextSize(titlePaint, displayTitle, 640f, 52f, 28f)
         drawCenteredEllipsized(canvas, displayTitle, titlePaint, width / 2f, 500f, 640f)
 
-        // 作者
         val authorPaint = Paint().apply {
             color = theme.secondary
             textSize = 32f
@@ -175,7 +166,6 @@ object ShareUtils {
         }
         drawCenteredEllipsized(canvas, "作者：$author", authorPaint, width / 2f, 552f, 640f)
 
-        // 分割线
         val linePaint = Paint().apply {
             color = theme.divider
             strokeWidth = 2f
@@ -183,7 +173,6 @@ object ShareUtils {
         }
         canvas.drawLine(100f, 606f, width - 100f, 606f, linePaint)
 
-        // 阅读笔记
         val headerPaint = Paint().apply {
             color = theme.title
             textSize = 34f
@@ -200,7 +189,6 @@ object ShareUtils {
         val noteText = if (note.isBlank()) "这本书太精彩了，推荐大家阅读！" else note
         drawWrappedText(canvas, noteText, notePaint, 100f, 716f, 600f, 46f, 3)
 
-        // 阅读进度条
         val total = if (totalPages > 0) totalPages else 0
         val progress = if (total > 0) (currentPage.toFloat() / total).coerceIn(0f, 1f) else 0f
         val barTop = 900f
@@ -217,7 +205,6 @@ object ShareUtils {
             )
         }
 
-        // 进度 + 状态
         val infoPaint = Paint().apply {
             color = theme.secondary
             textSize = 26f
@@ -228,7 +215,6 @@ object ShareUtils {
         canvas.drawText("阅读状态：$status", width - 100f, 966f, infoPaint)
         infoPaint.textAlign = Paint.Align.LEFT
 
-        // 底部水印
         val watermarkPaint = Paint().apply {
             color = theme.watermark
             textSize = 24f
@@ -240,7 +226,6 @@ object ShareUtils {
         return bitmap
     }
 
-    // 2. 保存图片并调起系统分享
     fun shareBitmap(context: Context, bitmap: Bitmap) {
         val cachePath = File(context.cacheDir, "share")
         cachePath.mkdirs()

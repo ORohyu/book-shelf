@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -17,7 +16,6 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.BookShelf">
 
-        <!-- FileProvider 分享配置，必须放在 application 标签内部 -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -27,20 +25,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-
-        <!-- ZXing 扫码页：库默认是 sensorLandscape，这里用 tools:replace 强制竖屏 -->
-        <activity
-            android:name="com.journeyapps.barcodescanner.CaptureActivity"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.BookShelf.Scan"
-            tools:replace="screenOrientation,theme" />
-
-        <!-- 自定义扫码页：宽扁取景框，方便扫书籍条形码 -->
-        <activity
-            android:name=".ui.scan.PortraitCaptureActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.BookShelf.Scan" />
 
         <activity
             android:name=".MainActivity"

@@ -8,7 +8,6 @@ import java.util.concurrent.TimeUnit
 
 class BookShelfApp : Application(), ImageLoaderFactory {
 
-    // 国内/国外图床访问较慢，给 Coil 单独放宽超时（Retrofit 的 3 秒超时不受影响）
     private val imageOkHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

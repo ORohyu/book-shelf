@@ -14,10 +14,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// 笔记历史分隔线，ViewModel 写入和 UI 拆分必须保持一致
 const val NOTE_DIVIDER = "-------------------"
 
-// 一条历史笔记：raw 用于删除定位，timestamp 可能为 null（旧数据）
 data class NoteEntry(val raw: String, val timestamp: String?, val content: String)
 
 private val NOTE_HEADER_REGEX = Regex("""^【(\d{4}-\d{2}-\d{2} \d{2}:\d{2})】""")
@@ -42,24 +40,19 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = BookRepository(RetrofitClient.api, dao)
 
     init {
-        // 启动时静默补齐历史数据里缺失的封面（Room 的 Flow 会自动刷新列表）
         viewModelScope.launch {
             repository.backfillMissingCovers()
         }
     }
 
-    // 所有书籍列表的 Flow
     val allBooks = repository.getAllBooks()
 
-    // 控制加载状态：null 表示空闲，true 表示正在搜索，false 表示搜索结束
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
 
-    // 错误提示信息
     private val _errorMsg = MutableStateFlow<String?>(null)
     val errorMsg: StateFlow<String?> = _errorMsg
 
-    // 扫描或输入 ISBN 后调用的方法
     fun addBookByIsbn(isbn: String) {
         viewModelScope.launch {
             _isLoading.value = true
@@ -75,16 +68,13 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // 更新阅读进度
     fun updateProgress(book: Book, newPage: Int) {
         viewModelScope.launch {
-            // 这里就是我们之前说的：状态自动流转
             val newStatus = when {
                 newPage >= book.totalPages && book.totalPages > 0 -> "已读完"
                 newPage > 0 -> "在读"
                 else -> book.status
             }
-            // 拷贝一个新对象修改数据，然后保存
             val updatedBook = book.copy(
                 currentPage = newPage,
                 status = newStatus,
@@ -94,7 +84,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // 追加一条带时间戳的笔记，旧笔记保留在分隔线下方（复用 note 字段，不改表结构）
     fun appendNote(book: Book, newNote: String) {
         val content = newNote.trim()
         if (content.isEmpty()) return
@@ -111,7 +100,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // 删除一条历史笔记：解析剩余条目后重新拼接回 note 字段
     fun deleteNote(book: Book, entry: NoteEntry) {
         viewModelScope.launch {
             val remaining = parseNoteEntries(book.note).filterNot { it.raw == entry.raw }
@@ -120,14 +108,12 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // 删除一本书
     fun deleteBook(book: Book) {
         viewModelScope.launch {
             repository.deleteBook(book)
         }
     }
 
-    // 清除错误信息
     fun clearError() {
         _errorMsg.value = null
     }

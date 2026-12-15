@@ -41,7 +41,6 @@ import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
-// 网络拿不到简介时的兜底文案
 private const val FALLBACK_INTRO =
     "这是一本非常精彩的书籍，内容深入浅出，值得反复阅读。书中通过细腻的叙述与扎实的结构，" +
         "把主题层层展开，既有让人会心一笑的细节，也有值得停下来思考的片段，适合在安静的午后慢慢品读。"
@@ -53,7 +52,6 @@ private fun formatDate(timestamp: Long): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(timestamp))
     }
 
-// 统一的深灰描边输入框样式
 @Composable
 private fun monoTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color(0xFF333333),
@@ -86,10 +84,8 @@ fun BookDetailScreen(
     }
 
     var currentPageInput by remember { mutableStateOf(book.currentPage.toString()) }
-    // 只用于输入新笔记，不回显历史记录
     var noteInput by remember { mutableStateOf("") }
 
-    // 历史记录默认最新在上（倒序），可切换为正序
     var sortAscending by remember { mutableStateOf(false) }
     val noteHistory = remember(book.note) { parseNoteEntries(book.note) }
     val sortedNotes = remember(noteHistory, sortAscending) {
@@ -101,18 +97,15 @@ fun BookDetailScreen(
     }
     var noteToDelete by remember { mutableStateOf<NoteEntry?>(null) }
 
-    // 控制预览弹窗的显示和保存生成的 Bitmap
     var showShareDialog by remember { mutableStateOf(false) }
     var shareBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var themeType by remember { mutableStateOf(0) }
     var shareCoverBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
-    // 分享卡片里只展示最新一条笔记，避免把历史分隔线也画进去
     val latestNote = remember(book.note) {
         parseNoteEntries(book.note).firstOrNull()?.content ?: ""
     }
 
-    // 打开弹窗或切换模板时重新生成预览图
     LaunchedEffect(showShareDialog, themeType) {
         if (!showShareDialog) return@LaunchedEffect
         if (shareCoverBitmap == null && !book.coverUrl.isNullOrBlank()) {
@@ -165,7 +158,6 @@ fun BookDetailScreen(
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            // 头部：封面 + 基本信息
             Row {
                 AsyncImage(
                     model = book.coverUrl,
@@ -200,7 +192,6 @@ fun BookDetailScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 书籍信息
             Text("书籍信息", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
             Spacer(modifier = Modifier.height(8.dp))
             Text("ISBN：${book.isbn}", fontSize = 14.sp, color = Color(0xFF555555))
@@ -209,7 +200,6 @@ fun BookDetailScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 阅读进度
             Text("阅读进度", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
             Spacer(modifier = Modifier.height(12.dp))
             LinearProgressIndicator(
@@ -279,7 +269,6 @@ fun BookDetailScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 书籍简介（网络简介的兜底文案）
             Text("书籍简介", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -291,7 +280,6 @@ fun BookDetailScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 新增笔记
             Text("新增笔记", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
@@ -324,7 +312,6 @@ fun BookDetailScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 历史记录：支持时间正序/倒序，可单条删除
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -387,7 +374,6 @@ fun BookDetailScreen(
         }
     }
 
-    // 预览弹窗
     if (showShareDialog && shareBitmap != null) {
         Dialog(onDismissRequest = { showShareDialog = false }) {
             Card(
@@ -402,7 +388,6 @@ fun BookDetailScreen(
                     Text("分享预览", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333))
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // 显示生成的图片
                     Image(
                         bitmap = shareBitmap!!.asImageBitmap(),
                         contentDescription = "卡片预览",
@@ -468,7 +453,6 @@ fun BookDetailScreen(
         }
     }
 
-    // 删除单条笔记的确认框
     noteToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { noteToDelete = null },

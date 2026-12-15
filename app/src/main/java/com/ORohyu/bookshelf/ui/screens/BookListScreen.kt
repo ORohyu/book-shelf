@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,16 +48,13 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import com.ORohyu.bookshelf.data.Book
-import com.ORohyu.bookshelf.ui.scan.PortraitCaptureActivity
+import com.ORohyu.bookshelf.ui.scan.MlKitScannerScreen
 import com.ORohyu.bookshelf.ui.viewmodel.BookViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// 分类筛选：全部 + 三种阅读状态（与 Book.status 的中文字符串保持一致）
 private const val STATUS_ALL = "全部"
 private val STATUS_FILTERS = listOf(STATUS_ALL, "想读", "在读", "已读完")
 
@@ -71,7 +69,6 @@ fun BookListScreen(
     val errorMsg by viewModel.errorMsg.collectAsState()
     val context = LocalContext.current
 
-    // 添加失败（或网络异常）时用 Toast 提示，提示后清空状态
     LaunchedEffect(errorMsg) {
         errorMsg?.let { message ->
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -83,18 +80,17 @@ fun BookListScreen(
     var showInputDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPermissionDialog by remember { mutableStateOf(false) }
+    var showMlKitScanner by remember { mutableStateOf(false) }
     var bookToDelete by remember { mutableStateOf<Book?>(null) }
     var manualIsbn by remember { mutableStateOf("") }
     var selectedStatus by rememberSaveable { mutableStateOf(STATUS_ALL) }
 
-    // 按所选分类过滤，列表数据本身仍由 Room 的 Flow 驱动
     val filteredBooks = if (selectedStatus == STATUS_ALL) {
         books
     } else {
         books.filter { it.status == selectedStatus }
     }
 
-    // 筛选芯片：选中为黑色胶囊，未选中为白底 + 极小阴影
     val filterChipColors = FilterChipDefaults.filterChipColors(
         containerColor = Color.White,
         labelColor = Color(0xFF555555),
@@ -103,46 +99,16 @@ fun BookListScreen(
     )
     val scope = rememberCoroutineScope()
 
-    // 1. 注册 ZXing 扫码回调
-    val barcodeLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
-        if (result.contents != null) {
-            val isbn = result.contents
-            Toast.makeText(context, "扫码成功: $isbn", Toast.LENGTH_SHORT).show()
-            viewModel.addBookByIsbn(isbn)
-        } else {
-            Toast.makeText(context, "扫码取消或失败", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    // 2. 启动 ZXing 扫码
-    val startScan: () -> Unit = {
-        val options = ScanOptions()
-        // 只识别一维条形码（EAN/UPC/Code128 等），去掉二维码干扰，提升解析速度
-        options.setDesiredBarcodeFormats(ScanOptions.ONE_D_CODE_TYPES)
-        // 竖屏扫码，提示文字更贴合书籍条形码场景
-        options.setOrientationLocked(true)
-        options.setPrompt("请将图书条形码放入框内")
-        options.setCameraId(0) // 后置摄像头
-        options.setBeepEnabled(true)
-        options.setBarcodeImageEnabled(true)
-        // 竖屏下让扫描框呈较宽的矩形，方便扫横向条形码
-        // ZXing 4.3.0 的 ScanOptions 没有 setAspectRatio，改在自定义 CaptureActivity 里设置取景框尺寸
-        options.setCaptureActivity(PortraitCaptureActivity::class.java)
-        barcodeLauncher.launch(options)
-    }
-
-    // 3. 相机权限申请：有权限直接扫码，被拒绝则弹窗引导
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            startScan()
+            showMlKitScanner = true
         } else {
             showPermissionDialog = true
         }
     }
 
-    // 4. 从相册选择图片并解码条形码
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -150,13 +116,27 @@ fun BookListScreen(
             scope.launch {
                 val isbn = decodeBarcodeFromUri(context, uri)
                 if (isbn != null) {
+                    Log.d("ScanDebug", "gallery result: $isbn")
                     Toast.makeText(context, "扫码成功: $isbn", Toast.LENGTH_SHORT).show()
                     viewModel.addBookByIsbn(isbn)
                 } else {
+                    Log.w("ScanDebug", "gallery decode returned null for uri: $uri")
                     Toast.makeText(context, "未识别到条形码", Toast.LENGTH_SHORT).show()
                 }
             }
         }
+    }
+
+    if (showMlKitScanner) {
+        MlKitScannerScreen(
+            onResult = { isbn ->
+                Log.d("MlKitScan", "识别到ISBN: $isbn")
+                showMlKitScanner = false
+                viewModel.addBookByIsbn(isbn)
+            },
+            onBack = { showMlKitScanner = false }
+        )
+        return
     }
 
     if (showAddDialog) {
@@ -177,9 +157,8 @@ fun BookListScreen(
                                 Manifest.permission.CAMERA
                             ) == PackageManager.PERMISSION_GRANTED
                             if (granted) {
-                                startScan()
+                                showMlKitScanner = true
                             } else {
-                                // 没权限时先申请，回调里再决定扫码还是弹窗提示
                                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                             }
                         },
@@ -275,7 +254,6 @@ fun BookListScreen(
         )
     }
 
-    // 相机权限被拒绝时的引导弹窗
     if (showPermissionDialog) {
         AlertDialog(
             onDismissRequest = { showPermissionDialog = false },
@@ -315,7 +293,6 @@ fun BookListScreen(
         )
     }
 
-    // 长按书籍弹出的删除确认框
     val targetBook = bookToDelete
     if (showDeleteDialog && targetBook != null) {
         AlertDialog(
@@ -357,9 +334,8 @@ fun BookListScreen(
         )
     }
 
-    // 添加图书期间的全局 Loading 弹窗，请求结束后自动关闭
     if (isLoading) {
-        Dialog(onDismissRequest = { /* 请求进行中，不允许手动关闭 */ }) {
+        Dialog(onDismissRequest = { }) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 tonalElevation = 6.dp
@@ -388,7 +364,6 @@ fun BookListScreen(
                     containerColor = Color(0xFFF7F8FA)
                 ),
                 actions = {
-                    // 点击扫码，长按手动输入
                     Box(
                         modifier = Modifier
                             .padding(end = 8.dp)
@@ -411,7 +386,6 @@ fun BookListScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // 分类筛选：全部 / 想读 / 在读 / 已读完
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -555,7 +529,6 @@ fun BookItemCard(book: Book, onClick: () -> Unit, onLongClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                // 书名与作者之间留出更明显的呼吸感
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = book.authors,
@@ -565,7 +538,6 @@ fun BookItemCard(book: Book, onClick: () -> Unit, onLongClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                // 极简中性标签：浅灰底 + 深灰字
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
@@ -621,6 +593,7 @@ private suspend fun decodeBarcodeFromUri(context: Context, uri: Uri): String? =
 
             MultiFormatReader().decode(binaryBitmap, hints).text
         } catch (e: Exception) {
+            Log.e("ScanDebug", "gallery decode failed", e)
             null
         }
     }

@@ -1,6 +1,5 @@
 package com.ORohyu.bookshelf.data.network
 
-// Open Library 返回的是动态对象，key 为 "ISBN:xxxx"：
 // {
 //   "ISBN:9780140328721": {
 //     "title": "Fantastic Mr. Fox",
@@ -31,7 +30,6 @@ data class OpenLibraryCover(
     val large: String? = null
 )
 
-// 版本记录没有 cover 字段时，用搜索接口再找一次封面 ID
 data class CoverSearchResponse(
     val docs: List<CoverSearchDoc>? = null
 )

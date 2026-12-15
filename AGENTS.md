@@ -26,10 +26,10 @@
 - `Book.isbn` is the primary key (String); list/detail use it as identity.
 - `BookRepository.fetchAndSaveByIsbn` calls `BookApi` (Open Library, `https://openlibrary.org/api/books`) with `bibkeys=ISBN:<isbn>&format=json&jscmd=data`; on any exception or empty result it falls back to local fake data (`图书-XXXX (真实扫码)`, 300 pages) so offline use still works. OkHttp call/connect/read/write timeouts are 3 s; cover URLs are rewritten from `http://` to `https://`.
 - Status values are plain Chinese strings flowing through `Book.status`, `BookDao.getBooksByStatus`, and `BookViewModel.updateProgress`: `想读` (default), `在读`, `已读完`. Keep them exact and consistent.
-- UI text and code comments are Simplified Chinese; new user-facing strings should match.
+- UI text is Simplified Chinese; code comments are short English only.
 
 ## Feature wiring
-- Adding books lives entirely in `BookListScreen`: tap the add icon to launch ZXing `ScanContract`, long-press it for the manual-ISBN dialog. `play-services-code-scanner` is declared but unused.
+- Adding books lives in `BookListScreen`: camera scan opens `ui/scan/MlKitScannerScreen` (CameraX + ML Kit EAN-13/EAN-8), gallery images are decoded with ZXing core (`decodeBarcodeFromUri`), long-press the add icon for the manual-ISBN dialog. All three paths call `BookViewModel.addBookByIsbn`. `play-services-code-scanner` is declared but unused.
 - Sharing: `ShareUtils` draws a bitmap card and uses `FileProvider` authority `${applicationId}.fileprovider`; paths are in `res/xml/file_paths.xml`.
 - `INTERNET`, `ACCESS_NETWORK_STATE`, and `CAMERA` permissions are already declared in the manifest.
 - `local.properties` contains a machine-specific `sdk.dir` and is gitignored.

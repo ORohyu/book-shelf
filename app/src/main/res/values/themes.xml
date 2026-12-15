@@ -3,16 +3,6 @@
 
     <style name="Theme.BookShelf" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <!-- 扫码页：纯黑背景 + 黑色状态栏，配合白色扫描线 -->
-    <style name="Theme.BookShelf.Scan" parent="zxing_CaptureTheme">
-        <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:colorBackground">@android:color/black</item>
-        <item name="android:statusBarColor">@android:color/black</item>
-        <item name="android:navigationBarColor">@android:color/black</item>
-        <item name="android:windowLightStatusBar">false</item>
-    </style>
-
-    <!-- 启动页主题：浅灰背景 + 黑色书本图标，Android 12+ 与低版本通用 -->
     <style name="Theme.BookShelf.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#F7F8FA</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_book</item>
