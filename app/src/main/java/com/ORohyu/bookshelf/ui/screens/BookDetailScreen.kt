@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -101,12 +103,18 @@ fun BookDetailScreen(
     var shareBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var themeType by remember { mutableStateOf(0) }
     var shareCoverBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var selectedShareEntry by remember { mutableStateOf<NoteEntry?>(null) }
+    var noteMenuExpanded by remember { mutableStateOf(false) }
 
-    val latestNote = remember(book.note) {
-        parseNoteEntries(book.note).firstOrNull()?.content ?: ""
+    // Keep the selected note valid if the underlying history changes
+    LaunchedEffect(noteHistory) {
+        val current = selectedShareEntry
+        if (current != null && noteHistory.none { it.raw == current.raw }) {
+            selectedShareEntry = noteHistory.firstOrNull()
+        }
     }
 
-    LaunchedEffect(showShareDialog, themeType) {
+    LaunchedEffect(showShareDialog, themeType, selectedShareEntry) {
         if (!showShareDialog) return@LaunchedEffect
         if (shareCoverBitmap == null && !book.coverUrl.isNullOrBlank()) {
             shareCoverBitmap = ShareUtils.loadCoverBitmap(context, book.coverUrl)
@@ -115,7 +123,7 @@ fun BookDetailScreen(
             context = context,
             title = book.title,
             author = book.authors,
-            note = latestNote,
+            note = selectedShareEntry?.content ?: "",
             status = book.status,
             currentPage = book.currentPage,
             totalPages = book.totalPages,
@@ -144,7 +152,10 @@ fun BookDetailScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showShareDialog = true }) {
+                    IconButton(onClick = {
+                        selectedShareEntry = noteHistory.firstOrNull()
+                        showShareDialog = true
+                    }) {
                         Icon(Icons.Default.Share, contentDescription = "分享卡片")
                     }
                 }
@@ -375,7 +386,10 @@ fun BookDetailScreen(
     }
 
     if (showShareDialog && shareBitmap != null) {
-        Dialog(onDismissRequest = { showShareDialog = false }) {
+        Dialog(onDismissRequest = {
+            noteMenuExpanded = false
+            showShareDialog = false
+        }) {
             Card(
                 modifier = Modifier.padding(16.dp),
                 shape = RoundedCornerShape(16.dp),
@@ -393,10 +407,71 @@ fun BookDetailScreen(
                         contentDescription = "卡片预览",
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f, fill = false)
+                            .heightIn(max = 360.dp)
                             .clip(RoundedCornerShape(8.dp)),
                         contentScale = ContentScale.Fit
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("选择要分享的笔记", fontSize = 12.sp, color = Color(0xFF999999))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val selectedNoteLabel = selectedShareEntry?.let { entry ->
+                        val prefix = entry.timestamp?.let { "【$it】" } ?: ""
+                        "$prefix ${entry.content.replace('\n', ' ')}".trim()
+                    } ?: "暂无笔记，使用默认文案"
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { if (noteHistory.isNotEmpty()) noteMenuExpanded = true },
+                            enabled = noteHistory.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFDDDDDD)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = Color(0xFF333333),
+                                disabledContentColor = Color(0xFF999999)
+                            )
+                        ) {
+                            Text(
+                                text = selectedNoteLabel,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                        }
+                        DropdownMenu(
+                            expanded = noteMenuExpanded,
+                            onDismissRequest = { noteMenuExpanded = false },
+                            modifier = Modifier.heightIn(max = 240.dp)
+                        ) {
+                            noteHistory.forEach { entry ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = entry.timestamp?.let { "【$it】" } ?: "未标记时间",
+                                                fontSize = 11.sp,
+                                                color = Color(0xFF999999)
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = entry.content,
+                                                fontSize = 13.sp,
+                                                color = Color(0xFF333333),
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        selectedShareEntry = entry
+                                        noteMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
                     Text("选择模板", fontSize = 12.sp, color = Color(0xFF999999))
@@ -428,7 +503,10 @@ fun BookDetailScreen(
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(
-                            onClick = { showShareDialog = false },
+                            onClick = {
+                                noteMenuExpanded = false
+                                showShareDialog = false
+                            },
                             colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF333333))
                         ) {
                             Text("取消")
@@ -437,6 +515,7 @@ fun BookDetailScreen(
                         Button(
                             onClick = {
                                 ShareUtils.shareBitmap(context, shareBitmap!!)
+                                noteMenuExpanded = false
                                 showShareDialog = false
                             },
                             shape = RoundedCornerShape(12.dp),
