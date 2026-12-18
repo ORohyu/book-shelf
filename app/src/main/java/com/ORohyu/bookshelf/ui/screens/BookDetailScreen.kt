@@ -535,8 +535,15 @@ fun BookDetailScreen(
     noteToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { noteToDelete = null },
-            title = { Text("删除笔记") },
-            text = { Text("确定要删除这条笔记吗？删除后无法恢复。") },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(16.dp),
+            tonalElevation = 0.dp,
+            title = {
+                Text("删除笔记", color = Color(0xFF333333), fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text("确定要删除这条笔记吗？删除后无法恢复。", color = Color(0xFF333333))
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -545,13 +552,13 @@ fun BookDetailScreen(
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = Color.Black)
                 ) {
-                    Text("删除")
+                    Text("删除", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { noteToDelete = null },
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF333333))
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF999999))
                 ) {
                     Text("取消")
                 }

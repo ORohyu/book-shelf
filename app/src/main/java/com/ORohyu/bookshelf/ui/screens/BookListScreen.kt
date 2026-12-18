@@ -302,6 +302,7 @@ fun BookListScreen(
             },
             containerColor = Color.White,
             shape = RoundedCornerShape(16.dp),
+            tonalElevation = 0.dp,
             title = {
                 Text("删除书籍", color = Color(0xFF333333), fontWeight = FontWeight.Bold)
             },
@@ -337,8 +338,10 @@ fun BookListScreen(
     if (isLoading) {
         Dialog(onDismissRequest = { }) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                tonalElevation = 6.dp
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
@@ -346,10 +349,12 @@ fun BookListScreen(
                 ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(28.dp),
+                        color = Color.Black,
+                        trackColor = Color(0xFFEEEEEE),
                         strokeWidth = 3.dp
                     )
                     Spacer(modifier = Modifier.width(16.dp))
-                    Text("正在添加，请稍候...")
+                    Text("正在添加，请稍候...", color = Color(0xFF333333))
                 }
             }
         }

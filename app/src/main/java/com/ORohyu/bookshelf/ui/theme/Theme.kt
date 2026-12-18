@@ -1,57 +1,66 @@
 package com.ORohyu.bookshelf.ui.theme
 
-import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+private val MonochromeColorScheme = lightColorScheme(
+    primary = MonoBlack,
+    onPrimary = MonoWhite,
+    primaryContainer = MonoLightGray,
+    onPrimaryContainer = MonoDarkText,
+    secondary = MonoDarkText,
+    onSecondary = MonoWhite,
+    secondaryContainer = MonoLightGray,
+    onSecondaryContainer = MonoDarkText,
+    tertiary = MonoSecondaryText,
+    onTertiary = MonoWhite,
+    tertiaryContainer = MonoLightGray,
+    onTertiaryContainer = MonoDarkText,
+    background = MonoBackground,
+    onBackground = MonoDarkText,
+    surface = MonoWhite,
+    onSurface = MonoDarkText,
+    surfaceVariant = MonoLightGray,
+    onSurfaceVariant = MonoSecondaryText,
+    surfaceTint = MonoWhite,
+    surfaceBright = MonoWhite,
+    surfaceDim = MonoBackground,
+    surfaceContainerLowest = MonoWhite,
+    surfaceContainerLow = MonoWhite,
+    surfaceContainer = MonoWhite,
+    surfaceContainerHigh = MonoWhite,
+    surfaceContainerHighest = MonoBackground,
+    outline = MonoOutline,
+    outlineVariant = MonoBorder,
+    error = MonoBlack,
+    onError = MonoWhite,
+    errorContainer = MonoLightGray,
+    onErrorContainer = MonoDarkText,
+    inverseSurface = MonoCharcoal,
+    inverseOnSurface = MonoWhite,
+    inversePrimary = MonoWhite,
+    scrim = MonoBlack,
+    primaryFixed = MonoLightGray,
+    primaryFixedDim = MonoLightGray,
+    onPrimaryFixed = MonoDarkText,
+    onPrimaryFixedVariant = MonoSecondaryText,
+    secondaryFixed = MonoLightGray,
+    secondaryFixedDim = MonoLightGray,
+    onSecondaryFixed = MonoDarkText,
+    onSecondaryFixedVariant = MonoSecondaryText,
+    tertiaryFixed = MonoLightGray,
+    tertiaryFixedDim = MonoLightGray,
+    onTertiaryFixed = MonoDarkText,
+    onTertiaryFixedVariant = MonoSecondaryText
 )
 
 @Composable
 fun BookShelfTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = MonochromeColorScheme,
         typography = Typography,
         content = content
     )
